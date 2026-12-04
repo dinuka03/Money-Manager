@@ -113,19 +113,29 @@ class Ledger {
       PRIMARY KEY(period, category)
     )''');
 
-  Future<void> saveBudget(BudgetPeriod period, String category, int amount) async {
-    if (amount <= 0 || amount > maxMinor ||
+  Future<void> saveBudget(
+    BudgetPeriod period,
+    String category,
+    int amount,
+  ) async {
+    if (amount <= 0 ||
+        amount > maxMinor ||
         (category.isNotEmpty && !expenseCategories.contains(category))) {
       throw ArgumentError('Invalid budget');
     }
     await (await _database).insert('budgets', {
-      'period': period.name, 'category': category, 'amount': amount,
+      'period': period.name,
+      'category': category,
+      'amount': amount,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> deleteBudget(BudgetUsage budget) async {
-    await (await _database).delete('budgets', where: 'period = ? AND category = ?',
-      whereArgs: [budget.period.name, budget.category]);
+    await (await _database).delete(
+      'budgets',
+      where: 'period = ? AND category = ?',
+      whereArgs: [budget.period.name, budget.category],
+    );
   }
 
   Future<List<BudgetUsage>> budgets(DateTime now) async {
@@ -136,17 +146,34 @@ class Ledger {
         final applicable = limits.where((row) => row['period'] == period.name);
         if (applicable.isEmpty) continue;
         final window = budgetWindow(period, now);
-        final grouped = await tx.rawQuery('''SELECT category, SUM(amount) AS spent
+        final grouped = await tx.rawQuery(
+          '''SELECT category, SUM(amount) AS spent
           FROM entries WHERE kind = 'expense' AND occurred >= ? AND occurred < ?
-          GROUP BY category''', [window.start.millisecondsSinceEpoch, window.end.millisecondsSinceEpoch]);
+          GROUP BY category''',
+          [
+            window.start.millisecondsSinceEpoch,
+            window.end.millisecondsSinceEpoch,
+          ],
+        );
         for (final row in applicable) {
           final category = row['category'] as String;
           final matching = grouped.where((entry) {
             final name = entry['category'] as String;
-            return category.isEmpty || name == category || name.startsWith('$category / ');
+            return category.isEmpty ||
+                name == category ||
+                name.startsWith('$category / ');
           });
-          results.add(BudgetUsage(period: period, category: category, limit: row['amount'] as int,
-            spent: matching.fold(0, (sum, entry) => sum + (entry['spent'] as int))));
+          results.add(
+            BudgetUsage(
+              period: period,
+              category: category,
+              limit: row['amount'] as int,
+              spent: matching.fold(
+                0,
+                (sum, entry) => sum + (entry['spent'] as int),
+              ),
+            ),
+          );
         }
       }
       return results;

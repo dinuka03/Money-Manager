@@ -51,16 +51,20 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     final start = range?.start;
     final end = range?.end;
     try {
-      final page = await ref.read(ledgerProvider).history(
-        before: last == null
-            ? null
-            : (occurred: last['occurred'] as int, id: last['id'] as int),
-        kind: kind,
-        wallet: wallet,
-        from: start,
-        until: end == null ? null : DateTime(end.year, end.month, end.day + 1),
-        search: appliedSearch,
-      );
+      final page = await ref
+          .read(ledgerProvider)
+          .history(
+            before: last == null
+                ? null
+                : (occurred: last['occurred'] as int, id: last['id'] as int),
+            kind: kind,
+            wallet: wallet,
+            from: start,
+            until: end == null
+                ? null
+                : DateTime(end.year, end.month, end.day + 1),
+            search: appliedSearch,
+          );
       if (!mounted) return;
       setState(() {
         rows.addAll(page.take(entryPageSize));
@@ -185,7 +189,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   if (failed || hasMore) {
                     return OutlinedButton(
                       onPressed: () => load(),
-                      child: Text(failed ? 'Retry loading history' : 'Load more'),
+                      child: Text(
+                        failed ? 'Retry loading history' : 'Load more',
+                      ),
                     );
                   }
                   return rows.isEmpty

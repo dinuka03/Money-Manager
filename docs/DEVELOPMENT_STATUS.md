@@ -2,4 +2,12 @@
 
 Development is on `develop`. The Flutter Android scaffold was generated in [bootstrap run 47343701264](https://github.com/dinuka03/Money-Manager/actions/runs/47343701264) and committed as `29f3cca`. The first Android verification run passed dependency resolution and formatting, then failed analysis. Follow-up work resolved the source symbol collision and added SQLite and widget tests.
 
-The cloud-generated lockfile and Dart formatting are checked in. A second run surfaced two missing-brace lint findings, both corrected. Continue by verifying the Android workflow and testing the debug APK on a physical device. Use [the feature checklist](FEATURES.md) for remaining development. Keep `main` stable until a reviewed milestone passes its required checks.
+Run `47345243941` passed formatting and static analysis, then exposed an incompatibility between the SQLite FFI adapter and its transitive SQLite dependency. Run `47345671795` passed all six tests with a compatible SQLite dependency and found the runner lacked `sdkmanager` on its `PATH`. The budget migration milestone adds an explicit SDK setup step. Use the committed lockfile for regular builds.
+
+## Continuation
+
+1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
+2. Add category management, then model savings reservations, debt principal and refunds explicitly so they preserve net assets and affect reports only where intended. Add upgrade fixtures and accounting tests before adding the corresponding UI.
+3. Build the persisted reminder scheduler with stable alarm IDs and permission-aware delivery. Add meal actions, then widgets and quick access notifications. Verify reboot, time changes and force-stop on hardware.
+4. Add localization, backup and restore, app locking, reports and remaining features from the [feature checklist](FEATURES.md).
+5. Configure the owner’s signing identity and verify an in-place upgrade before opening a release PR to `main`. Follow the [signing guide](SIGNING_GUIDE.md) and [update guide](UPDATE_GUIDE.md).
