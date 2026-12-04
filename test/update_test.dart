@@ -10,17 +10,29 @@ void main() {
     ],
   };
 
-  test('updates preserve the installed split and prefer native ABI for debug', () {
-    const supported = ['arm64-v8a', 'armeabi-v7a'];
-    expect(selectRelease(release, 1004, supported)?.code, 1005);
-    expect(selectRelease(release, 2004, supported)?.asset, 'MoneyTrack-arm64-v8a.apk');
-    expect(selectRelease(release, 4, supported)?.code, 2005);
-  });
+  test(
+    'updates preserve the installed split and prefer native ABI for debug',
+    () {
+      const supported = ['arm64-v8a', 'armeabi-v7a'];
+      expect(selectRelease(release, 1004, supported)?.code, 1005);
+      expect(
+        selectRelease(release, 2004, supported)?.asset,
+        'MoneyTrack-arm64-v8a.apk',
+      );
+      expect(selectRelease(release, 4, supported)?.code, 2005);
+    },
+  );
 
   test('missing, outdated and prerelease assets are ignored', () {
     expect(selectRelease(release, 2005, ['arm64-v8a']), isNull);
     expect(selectRelease(release, 4, ['x86_64']), isNull);
-    expect(selectRelease({...release, 'prerelease': true}, 1004, ['armeabi-v7a']), isNull);
-    expect(selectRelease({...release, 'assets': []}, 1004, ['armeabi-v7a']), isNull);
+    expect(
+      selectRelease({...release, 'prerelease': true}, 1004, ['armeabi-v7a']),
+      isNull,
+    );
+    expect(
+      selectRelease({...release, 'assets': []}, 1004, ['armeabi-v7a']),
+      isNull,
+    );
   });
 }

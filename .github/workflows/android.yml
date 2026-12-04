@@ -161,7 +161,7 @@ jobs:
             if [[ "$abi" == arm64-v8a ]]; then offset=2000; fi
             badging=$("$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/')
             grep -F "package: name='com.dinuka03.moneytrack' versionCode='$((offset + base_code))'" <<< "$badging"
-            grep -Fx "native-code: '$abi'" <<< "$badging"
+            grep -Ex "native-code: '$abi'[[:space:]]*" <<< "$badging"
           done
       - uses: actions/upload-artifact@v4
         with:

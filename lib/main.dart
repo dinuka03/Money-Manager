@@ -304,8 +304,15 @@ class _DashboardState extends ConsumerState<Dashboard>
       final interval = draft.interval;
       if (interval != null) {
         await save((store) async {
-          await store.createRecurring(kind: draft.kind, wallet: draft.wallet, amount: draft.amount,
-            category: draft.category, note: draft.note, first: draft.date, interval: interval);
+          await store.createRecurring(
+            kind: draft.kind,
+            wallet: draft.wallet,
+            amount: draft.amount,
+            category: draft.category,
+            note: draft.note,
+            first: draft.date,
+            interval: interval,
+          );
           await store.postRecurring(DateTime.now());
         });
         return;
@@ -493,9 +500,14 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
             ],
             3 => <Widget>[
-              Card(child: ListTile(title: const Text('Spending report'), onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const SpendingReport()),
-              ))),
+              Card(
+                child: ListTile(
+                  title: const Text('Spending report'),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const SpendingReport()),
+                  ),
+                ),
+              ),
               totals,
               const Text('Expenses over the last seven days'),
               chart,
@@ -511,16 +523,32 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ],
             4 => <Widget>[
-              if (Platform.isAndroid) Card(child: ListTile(title: const Text('Software update'),
-                onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const UpdatePage())))),
+              if (Platform.isAndroid)
+                Card(
+                  child: ListTile(
+                    title: const Text('Software update'),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const UpdatePage()),
+                    ),
+                  ),
+                ),
               for (final (section, label) in [
                 (OrganizationSection.categories, 'Categories'),
                 (OrganizationSection.recurring, 'Recurring transactions'),
                 (OrganizationSection.shopping, 'Shopping list'),
                 (OrganizationSection.wishlist, 'Wishlist'),
-              ]) Card(child: ListTile(title: Text(label), onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => OrganizationPage(section: section, title: label)),
-              ))),
+              ])
+                Card(
+                  child: ListTile(
+                    title: Text(label),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            OrganizationPage(section: section, title: label),
+                      ),
+                    ),
+                  ),
+                ),
               Card(
                 child: ListTile(
                   title: const Text('Budgets'),
@@ -859,7 +887,7 @@ class _EntryFormState extends State<EntryForm> {
       ...(kind == EntryKind.income ? incomeCategories : expenseCategories),
       for (final row in widget.customCategories)
         if (row['kind'] == kind.name) row['name'] as String,
-      if (category != null) category!,
+      ?category,
     };
     final wallets = [
       for (final item in widget.wallets)
@@ -958,11 +986,14 @@ class _EntryFormState extends State<EntryForm> {
                   initialValue: interval,
                   items: [
                     const DropdownMenuItem(child: Text('None')),
-                    for (final value in RepeatInterval.values) DropdownMenuItem(value: value, child: Text(value.name)),
+                    for (final value in RepeatInterval.values)
+                      DropdownMenuItem(value: value, child: Text(value.name)),
                   ],
                   onChanged: (value) => setState(() {
                     interval = value;
-                    if (value == null && date.isAfter(DateTime.now())) date = DateTime.now();
+                    if (value == null && date.isAfter(DateTime.now())) {
+                      date = DateTime.now();
+                    }
                   }),
                 ),
               OutlinedButton(
@@ -970,8 +1001,14 @@ class _EntryFormState extends State<EntryForm> {
                   final result = await showDatePicker(
                     context: context,
                     firstDate: DateTime(1900),
-                    lastDate: interval == null || kind == EntryKind.transfer ? DateTime.now() : DateTime(2100),
-                    initialDate: kind == EntryKind.transfer && date.isAfter(DateTime.now()) ? DateTime.now() : date,
+                    lastDate: interval == null || kind == EntryKind.transfer
+                        ? DateTime.now()
+                        : DateTime(2100),
+                    initialDate:
+                        kind == EntryKind.transfer &&
+                            date.isAfter(DateTime.now())
+                        ? DateTime.now()
+                        : date,
                   );
                   if (result != null && mounted) setState(() => date = result);
                 },

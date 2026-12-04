@@ -37,6 +37,10 @@ Native-library compression cuts the ARM64 APK download by 52.4% compared with th
 
 ## Continuation
 
+Build 4 adds schema version 4, categories, recurring transactions, shopping and wish lists, spending reports, and release checks. The first preparation run identified Dart lint findings, corrected with the committed cloud formatting. The signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md).
+
+Next financial work is debt principal and repayment accounting, linked refunds, and atomic expense splits. Extend ledger, budget, meal and notification totals together and test accounting and migrations. Follow with bill workflows, exports, calendar grid and localization. Implement encrypted backup and verified restore before adding the in-app installation flow. Test actual compressed installation and same-certificate upgrades on a phone before publishing.
+
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
 2. Verify the reminder scheduler, meal actions and quick access notification on hardware. Cover reboot, clock and time-zone changes, permission changes, Doze and force-stop. Follow up with Android home-screen widgets and any OEM-specific issues found during testing.
 3. Add category management, then model savings reservations, debt principal and refunds explicitly so they preserve net assets and affect reports only where intended. Add upgrade fixtures and accounting tests before adding the corresponding UI.

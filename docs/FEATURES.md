@@ -13,12 +13,12 @@
 
 ## Pending
 
-- Wallet management after creation, editable categories, recurring entries, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
+- Wallet management after creation, category rename and archive, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
 - Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling and actions. Home screen widgets are pending.
-- Date-range, category, wallet, food, calendar and savings reports, as well as PDF and spreadsheet export.
-- Shopping, wishlist, bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection.
-- Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update checks, production signing and release.
+- Wallet, food and savings report expansions, a calendar grid, PDF and Excel export.
+- Bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries.
+- Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update installation, production signing and release.
 
 ## Verified in Android test build 2
 
@@ -32,3 +32,11 @@
 - Refined dashboard branding and combined balance card, compact actions and chart, green center Add button, and Rs. amounts.
 - Savings goals with progress, contributions and withdrawals independent of wallet totals.
 - Configurable snooze durations of 5, 10, 15 and 30 minutes.
+
+## Build 4 implementation
+
+- Persistent custom income and expense categories with one level of subcategories.
+- Weekly and monthly income and expense rules with idempotent posting when the ledger loads.
+- Shopping and wish lists with item completion and removal.
+- Date-range income and expense totals, expense categories and daily spending lists.
+- On-demand GitHub release checks with ABI-aware selection and browser-based release review.

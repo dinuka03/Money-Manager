@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0+4 Android test build
+
+- Added custom categories, recurring income and expenses, personal lists, and date-range and daily spending reports.
+- Added ABI-aware public release checks and stricter owner-signing checks for package, ABI and version code.
+
 ## 1.0.0+3 Android test build
 
 - Refined the dashboard and added savings goals and configurable snooze.
