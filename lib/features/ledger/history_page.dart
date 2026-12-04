@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../finance/finance_page.dart';
+
 import 'ledger.dart';
 import 'money.dart';
 
@@ -223,6 +225,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     title: Text(row['category'] as String),
                     subtitle: Text(detail),
                     trailing: Text(lkr(row['amount'] as int)),
+                    onTap: row['kind'] == 'expense' ? () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => RefundPage(expense: row)),
+                    ) : null,
                   ),
                 );
               },

@@ -4,6 +4,8 @@ import 'package:sqflite/sqflite.dart';
 import '../budgets/budget.dart';
 import 'money.dart';
 
+part 'financial_ledger.dart';
+
 enum EntryKind { income, expense, transfer }
 
 typedef LedgerRow = Map<String, Object?>;
@@ -94,12 +96,13 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
           if (from < 3) await _createSavings(db);
           if (from < 4) await _createOrganization(db);
+          if (from < 5) await this._createFinance(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -122,6 +125,7 @@ class Ledger {
           await _createBudgets(db);
           await _createSavings(db);
           await _createOrganization(db);
+          await this._createFinance(db);
         },
       ),
     );
@@ -274,21 +278,22 @@ class Ledger {
       int expense,
     })
   >
-  spendingReport(DateTime from, DateTime through) async {
+  spendingReport(DateTime from, DateTime through, {int? wallet}) async {
     final start = DateTime(from.year, from.month, from.day);
     final end = DateTime(through.year, through.month, through.day + 1);
     if (!end.isAfter(start)) throw ArgumentError('Invalid date range');
-    final bounds = [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch];
+    final bounds = [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch, ?wallet];
+    final filter = wallet == null ? '' : 'AND wallet = ?';
     return (await _database).transaction((tx) async {
       final groups = await tx.rawQuery(
-        '''SELECT kind, category, SUM(amount) AS total FROM entries
-        WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ?
+        '''SELECT kind, category, SUM(amount) AS total FROM money_activity
+        WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ? $filter
         GROUP BY kind, category ORDER BY total DESC''',
         bounds,
       );
       final days = await tx.rawQuery(
         '''SELECT date(occurred / 1000.0, 'unixepoch', 'localtime') AS day, SUM(amount) AS total
-        FROM entries WHERE kind = 'expense' AND occurred >= ? AND occurred < ? GROUP BY day ORDER BY day''',
+        FROM money_activity WHERE kind = 'expense' AND occurred >= ? AND occurred < ? $filter GROUP BY day ORDER BY day''',
         bounds,
       );
       int sum(String kind) => groups
@@ -426,7 +431,7 @@ class Ledger {
         final window = budgetWindow(period, now);
         final grouped = await tx.rawQuery(
           '''SELECT category, SUM(amount) AS spent
-          FROM entries WHERE kind = 'expense' AND occurred >= ? AND occurred < ?
+          FROM money_activity WHERE kind = 'expense' AND occurred >= ? AND occurred < ?
           GROUP BY category''',
           [
             window.start.millisecondsSinceEpoch,
@@ -503,7 +508,14 @@ class Ledger {
     if (id == null) {
       await db.insert('entries', values);
     } else {
-      await db.update('entries', values, where: 'id = ?', whereArgs: [id]);
+      await db.transaction((tx) async {
+        final links = await tx.rawQuery(
+          'SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ? LIMIT 1',
+          [id, id],
+        );
+        if (links.isNotEmpty) throw StateError('This transaction has linked records');
+        await tx.update('entries', values, where: 'id = ?', whereArgs: [id]);
+      });
     }
   }
 
@@ -568,7 +580,7 @@ class Ledger {
       SELECT category,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS week,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS month
-      FROM entries WHERE kind = 'expense' AND category IN (?, ?, ?)
+      FROM money_activity WHERE kind = 'expense' AND category IN (?, ?, ?)
         AND occurred >= ? AND occurred <= ?
       GROUP BY category
     ''',
@@ -596,15 +608,15 @@ class Ledger {
   snapshot() async {
     return (await _database).transaction((tx) async {
       final wallets = await tx.rawQuery('''SELECT w.*, w.opening +
-        COALESCE((SELECT SUM(CASE kind WHEN 'income' THEN amount ELSE -amount END)
-          FROM entries WHERE wallet = w.id), 0) +
+        COALESCE((SELECT SUM(wallet_delta)
+          FROM money_activity WHERE wallet = w.id), 0) +
         COALESCE((SELECT SUM(amount) FROM entries WHERE target = w.id), 0) AS balance
         FROM wallets w ORDER BY w.name''');
       final now = DateTime.now();
       final start = DateTime(now.year, now.month);
       final end = DateTime(now.year, now.month + 1);
       final totals = await tx.rawQuery(
-        '''SELECT kind, SUM(amount) AS total FROM entries
+        '''SELECT kind, SUM(amount) AS total FROM money_activity
         WHERE occurred >= ? AND occurred < ? GROUP BY kind''',
         [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
       );
@@ -616,7 +628,7 @@ class Ledger {
           DateTime(now.year, now.month, now.day - i).millisecondsSinceEpoch,
       ];
       final weekly = await tx.rawQuery(
-        '''SELECT amount, occurred FROM entries
+        '''SELECT amount, occurred FROM money_activity
         WHERE kind = 'expense' AND occurred >= ? AND occurred < ?''',
         [edges.first, edges.last],
       );

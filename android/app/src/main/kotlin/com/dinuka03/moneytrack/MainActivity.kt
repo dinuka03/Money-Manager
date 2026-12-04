@@ -12,10 +12,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var updates: MethodChannel? = null
+    private var reportExport: ReportExport? = null
     private var notificationRoute: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        reportExport = ReportExport(this, flutterEngine.dartExecutor.binaryMessenger)
         acceptRoute(intent)
         updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "moneytrack/updates")
         updates?.setMethodCallHandler { call, result ->
@@ -113,14 +115,22 @@ class MainActivity : FlutterActivity() {
     private fun acceptRoute(intent: Intent?) {
         val route = intent?.getStringExtra("moneytrackRoute") ?: return
         intent.removeExtra("moneytrackRoute")
-        notificationRoute = route.takeIf { it in setOf("income", "expense", "meal:1", "meal:2", "meal:3") }
+        notificationRoute = route.takeIf { it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills") }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        reportExport?.close()
+        reportExport = null
         updates?.setMethodCallHandler(null)
         updates = null
         channel?.setMethodCallHandler(null)
         channel = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Deprecated("Uses the Storage Access Framework result callback on FlutterActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        reportExport?.finish(requestCode, resultCode, data)
     }
 }

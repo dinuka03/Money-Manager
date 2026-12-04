@@ -14,7 +14,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private const val BILL_REMINDER_ID = 1_000_000_006
 
 internal class Reminders(context: Context) {
     private val app = context.applicationContext
@@ -44,7 +49,9 @@ internal class Reminders(context: Context) {
 
     private fun read(): List<JSONObject> {
         val saved = store.getString("reminders", null)?.let(::JSONArray) ?: defaults
-        return (0 until saved.length()).map { saved.getJSONObject(it) }
+        val rows = (0 until saved.length()).map { saved.getJSONObject(it) }
+        return if (rows.any { it.getInt("id") == BILL_REMINDER_ID }) rows
+        else rows + default(BILL_REMINDER_ID, "Payment due dates", 540)
     }
 
     fun state(): Map<String, Any> = mapOf(
@@ -191,18 +198,21 @@ internal class Reminders(context: Context) {
         val id = row.getInt("id")
         val sound = row.getBoolean("sound")
         val vibration = row.getBoolean("vibration")
+        val dueCount = if (id == BILL_REMINDER_ID) dueBillCount() else 0L
+        if (id == BILL_REMINDER_ID && dueCount == 0L) return
         val note = when (id) {
             in 1..3 -> "Log your meal expense."
             4 -> "Record what you spent today."
             5 -> if (store.getBoolean("hideAmounts", true)) "Open MoneyTrack to review today’s totals." else totals(true)
+            BILL_REMINDER_ID -> if (dueCount == 1L) "One payment is due or overdue." else "$dueCount payments are due or overdue."
             else -> "Scheduled reminder"
         }
         val entry = if (id in 1..3) "meal:$id" else "expense"
         val notification = builder("reminder-$sound-$vibration", sound, vibration, NotificationManager.IMPORTANCE_DEFAULT)
             .setContentTitle(row.getString("title")).setContentText(note)
-            .setContentIntent(open(if (id == 5) "open" else entry))
+            .setContentIntent(open(when (id) { 5 -> "open"; BILL_REMINDER_ID -> "bills"; else -> entry }))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
-            .addAction(action("Snooze 10 min", broadcast("snooze", id, occurrence)))
+            .addAction(action("Snooze ${store.getInt("snoozeMinutes", 10)} min", broadcast("snooze", id, occurrence)))
             .addAction(action("Done", broadcast("done", id, occurrence)))
             .addAction(action("Skip", broadcast("skip", id, occurrence)))
         if (id in 1..4) notification.addAction(action("Add expense", open(entry)))
@@ -225,6 +235,18 @@ internal class Reminders(context: Context) {
             .addAction(action("Add expense", open("expense"))).build())
     }
 
+    private fun dueBillCount(): Long = try {
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        SQLiteDatabase.openDatabase(app.getDatabasePath("moneytrack.db").path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT COUNT(*) FROM bills WHERE active = 1 AND next_due <= ?", arrayOf(day)).use { cursor ->
+                cursor.moveToFirst()
+                cursor.getLong(0)
+            }
+        }
+    } catch (_: android.database.sqlite.SQLiteException) {
+        0L
+    }
+
     private fun totals(summary: Boolean): String {
         val file = app.getDatabasePath("moneytrack.db")
         if (!file.isFile) return "Open MoneyTrack to view your ledger."
@@ -239,10 +261,15 @@ internal class Reminders(context: Context) {
         val end = day.timeInMillis
         return try {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                val hasView = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'money_activity'", null)
+                    .use { it.moveToFirst() }
+                val activity = if (hasView) "money_activity" else "entries"
+                val change = if (hasView) "CASE WHEN kind <> 'transfer' THEN wallet_delta ELSE 0 END"
+                    else "CASE kind WHEN 'income' THEN amount WHEN 'expense' THEN -amount ELSE 0 END"
                 db.rawQuery("""
                     SELECT COALESCE(SUM(CASE WHEN kind = 'income' THEN amount END), 0),
                            COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount END), 0)
-                    FROM entries WHERE occurred >= ? AND occurred < ?
+                    FROM $activity WHERE occurred >= ? AND occurred < ?
                 """.trimIndent(), arrayOf(start.toString(), end.toString())).use { cursor ->
                     cursor.moveToFirst()
                     val income = cursor.getLong(0)
@@ -251,8 +278,8 @@ internal class Reminders(context: Context) {
                     else {
                         val balance = db.rawQuery("""
                             SELECT COALESCE((SELECT SUM(opening) FROM wallets), 0) +
-                                   COALESCE(SUM(CASE kind WHEN 'income' THEN amount WHEN 'expense' THEN -amount ELSE 0 END), 0)
-                            FROM entries
+                                   COALESCE(SUM($change), 0)
+                            FROM $activity
                         """.trimIndent(), null).use { result -> result.moveToFirst(); result.getLong(0) }
                         val limit = db.rawQuery("SELECT amount FROM budgets WHERE period = 'daily' AND category = ''", null)
                             .use { result -> if (result.moveToFirst()) result.getLong(0) else null }

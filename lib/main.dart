@@ -16,6 +16,7 @@ import 'features/organization/organization_page.dart';
 import 'features/organization/spending_report.dart';
 import 'features/updates/update_page.dart';
 import 'features/dashboard/dashboard_panels.dart';
+import 'features/finance/finance_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -213,6 +214,10 @@ class _DashboardState extends ConsumerState<Dashboard>
       if (route == null || !mounted) return;
       final data = await ref.read(snapshotProvider.future);
       if (!mounted) return;
+      if (route == 'bills') {
+        await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => FinancePage(section: FinanceSection.bills, wallets: data.wallets)));
+        return;
+      }
       await entry(
         data.wallets,
         kind: route == 'income' ? EntryKind.income : EntryKind.expense,
@@ -516,7 +521,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 child: ListTile(
                   title: const Text('Spending report'),
                   onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const SpendingReport()),
+                    MaterialPageRoute(builder: (_) => SpendingReport(wallets: data.wallets)),
                   ),
                 ),
               ),
@@ -535,6 +540,12 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ],
             4 => <Widget>[
+              for (final (section, label) in [
+                (FinanceSection.debts, 'Debts'), (FinanceSection.bills, 'Bills and subscriptions'),
+                (FinanceSection.split, 'Split expense'),
+              ]) Card(child: ListTile(title: Text(label), onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => FinancePage(section: section, wallets: data.wallets)),
+              ))),
               if (Platform.isAndroid)
                 Card(
                   child: ListTile(
@@ -707,7 +718,7 @@ class WeeklyChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final peak = amounts.fold(1, (max, value) => value > max ? value : max);
+    final peak = amounts.fold(1, (max, value) => value.abs() > max ? value.abs() : max);
     final now = DateTime.now();
     return Card(
       child: Padding(
@@ -726,7 +737,7 @@ class WeeklyChart extends StatelessWidget {
                           alignment: Alignment.bottomCenter,
                           child: Container(
                             width: 12,
-                            height: 2 + 42 * amount / peak,
+                            height: 2 + 42 * amount.abs() / peak,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(6),
                               color: index.isEven
