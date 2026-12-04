@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReminderScheduleTest {
+    @Test fun snoozeDurationsUseMinutes() {
+        assertEquals(listOf(300000L, 600000L, 900000L, 1800000L), listOf(5, 10, 15, 30).map(::snoozeDelayMillis))
+    }
     private fun clock(zone: String = "Asia/Colombo") = Calendar.getInstance(TimeZone.getTimeZone(zone))
 
     private fun time(clock: Calendar, day: Int, hour: Int): Long {

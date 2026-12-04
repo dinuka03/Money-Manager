@@ -2,6 +2,11 @@ package com.dinuka03.moneytrack
 
 import java.util.Calendar
 
+internal fun snoozeDelayMillis(minutes: Int): Long {
+    require(minutes in listOf(5, 10, 15, 30))
+    return minutes * 60_000L
+}
+
 internal fun nextReminderTime(now: Long, minute: Int, days: Int, clock: Calendar = Calendar.getInstance()): Long {
     clock.timeInMillis = now
     // Traverse calendar dates at noon, so a DST adjustment of the requested time never drifts to the next date.

@@ -128,6 +128,12 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                           'hideAmounts': hide,
                         }),
                 ),
+                DropdownButtonFormField<int>(
+                  initialValue: data['snoozeMinutes'] as int? ?? 10,
+                  decoration: const InputDecoration(labelText: 'Snooze duration'),
+                  items: [for (final minutes in [5, 10, 15, 30]) DropdownMenuItem(value: minutes, child: Text('$minutes minutes'))],
+                  onChanged: saving ? null : (minutes) => call('snooze', {'minutes': minutes}),
+                ),
                 const Divider(),
                 FilledButton.icon(
                   onPressed: saving ? null : () => edit(),

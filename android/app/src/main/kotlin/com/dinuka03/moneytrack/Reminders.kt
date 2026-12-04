@@ -52,6 +52,7 @@ internal class Reminders(context: Context) {
         "exact" to canExact,
         "quick" to store.getBoolean("quick", false),
         "hideAmounts" to store.getBoolean("hideAmounts", true),
+        "snoozeMinutes" to store.getInt("snoozeMinutes", 10),
         "reminders" to read().map { reminder ->
             reminder.keys().asSequence().associateWith { reminder.get(it) } +
                 ("next" to store.getLong("next:${reminder.getInt("id")}", 0L))
@@ -83,6 +84,11 @@ internal class Reminders(context: Context) {
         check(store.edit().putBoolean("quick", enabled).putBoolean("hideAmounts", hideAmounts).commit())
         if (privacyChanged) notifications.cancel(5)
         refreshQuick()
+    }
+
+    fun setSnooze(minutes: Int) {
+        snoozeDelayMillis(minutes)
+        check(store.edit().putInt("snoozeMinutes", minutes).commit())
     }
 
     fun reconcile(force: Boolean = true) {
@@ -156,7 +162,7 @@ internal class Reminders(context: Context) {
             "snooze", "done", "skip" -> {
                 if (store.getLong("shown:$id", 0L) != occurrence) return
                 val edit = store.edit().remove("shown:$id")
-                if (action == "snooze") edit.putLong("snooze:$id", System.currentTimeMillis() + 600_000)
+                if (action == "snooze") edit.putLong("snooze:$id", System.currentTimeMillis() + snoozeDelayMillis(store.getInt("snoozeMinutes", 10)))
                 else edit.putString("lastAction:$id", action.orEmpty())
                 check(edit.commit())
                 notifications.cancel(id)
@@ -266,7 +272,7 @@ internal class Reminders(context: Context) {
     }
 
     private fun money(minor: Long): String =
-        "${if (minor < 0) "-" else ""}LKR ${kotlin.math.abs(minor / 100)}.${kotlin.math.abs(minor % 100).toString().padStart(2, '0')}"
+        "${if (minor < 0) "-" else ""}Rs. ${kotlin.math.abs(minor / 100)}.${kotlin.math.abs(minor % 100).toString().padStart(2, '0')}"
 }
 
 class ReminderReceiver : BroadcastReceiver() {

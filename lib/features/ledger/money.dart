@@ -9,7 +9,9 @@ int? parseMinor(String input) {
       int.parse((match[2] ?? '').padRight(2, '0'));
 }
 
-String lkr(int amount) {
+String minorInput(int amount) {
   final absolute = amount.abs();
-  return '${amount < 0 ? '-' : ''}LKR ${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')}';
+  return '${amount < 0 ? '-' : ''}${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')}';
 }
+
+String lkr(int amount) => '${amount < 0 ? '-' : ''}Rs. ${minorInput(amount.abs())}';

@@ -30,6 +30,10 @@ class MainActivity : FlutterActivity() {
                         reminders.quick(call.argument<Boolean>("enabled") == true, call.argument<Boolean>("hideAmounts") != false)
                         result.success(null)
                     }
+                    "snooze" -> {
+                        reminders.setSnooze(call.argument<Int>("minutes") ?: 10)
+                        result.success(null)
+                    }
                     "refreshQuick" -> {
                         reminders.refreshQuick()
                         result.success(null)

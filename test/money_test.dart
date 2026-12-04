@@ -15,7 +15,8 @@ void main() {
   });
 
   test('formats negative and fractional balances', () {
-    expect(lkr(-101), '-LKR 1.01');
-    expect(lkr(0), 'LKR 0.00');
+    expect(lkr(-101), '-Rs. 1.01');
+    expect(lkr(0), 'Rs. 0.00');
+    expect(minorInput(101), '1.01');
   });
 }

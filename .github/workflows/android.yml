@@ -2,6 +2,7 @@ name: Android verification
 on:
   push:
     branches: [develop]
+    tags: ['signing-test-*']
     paths: ['lib/**', 'test/**', 'android/**', 'pubspec.*', '.github/workflows/android.yml']
   pull_request:
     branches: [develop, main]
@@ -71,4 +72,77 @@ jobs:
         with:
           name: MoneyTrack-Android-debug-test
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Build optimized per-ABI release candidates
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        run: flutter build apk --release --split-per-abi --target-platform=android-arm,android-arm64
+      - name: Measure optimized candidates
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        shell: bash
+        run: |
+          mkdir -p release-candidates
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
+            "$sdk/zipalign" -c -P 16 4 "$apk"
+            "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'
+            cp "$apk" "release-candidates/$abi.apk"
+          done
+          python -c 'from pathlib import Path; [print(f"{p.name}: {p.stat().st_size} bytes ({p.stat().st_size / 1e6:.2f} MB)") for p in sorted(Path("release-candidates").glob("*.apk"))]' | tee release-candidates/sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        with:
+          name: MoneyTrack-unsigned-optimized-candidates
+          path: release-candidates/
+          if-no-files-found: error
+
+  sign:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/signing-test-')
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: android-signing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoneyTrack-unsigned-optimized-candidates
+          path: candidates
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17.0.18+8'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Sign with the owner key and verify the pinned certificate
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          : "${KEYSTORE_BASE64:?}" "${KS_PASSWORD:?}" "${KEY_ALIAS:?}" "${SIGNER_SHA256:?}"
+          expected=$(printf '%s' "$SIGNER_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/moneytrack-key.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          mkdir signed
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="signed/MoneyTrack-$abi.apk"
+            "$sdk/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASSWORD --key-pass env:KS_PASSWORD --out "$apk" "candidates/$abi.apk"
+            certificate=$("$sdk/apksigner" verify --print-certs "$apk")
+            actual=$(printf '%s\n' "$certificate" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
+            test "$actual" = "$expected"
+            "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTrack-owner-signed-test
+          path: signed/*.apk
           if-no-files-found: error

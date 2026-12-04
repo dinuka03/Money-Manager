@@ -11,6 +11,7 @@ import 'features/ledger/money.dart';
 import 'features/reminders/reminder_bridge.dart';
 import 'features/reminders/meal_report.dart';
 import 'features/reminders/reminders_page.dart';
+import 'features/savings/savings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,12 +43,15 @@ class _MoneyTrackState extends State<MoneyTrack> {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: surface,
+      appBarTheme: AppBarTheme(backgroundColor: surface, surfaceTintColor: Colors.transparent),
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent),
       colorScheme:
           ColorScheme.fromSeed(
             seedColor: primary,
             brightness: dark ? Brightness.dark : Brightness.light,
           ).copyWith(
             surface: surface,
+            surfaceTint: Colors.transparent,
             onSurface: text,
             secondaryContainer: Color(dark ? 0xff101c17 : 0xffddf8eb),
             onSecondaryContainer: text,
@@ -337,7 +341,17 @@ class _DashboardState extends ConsumerState<Dashboard>
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(['MoneyTrack', 'Wallets', 'Add', 'Reports', 'More'][tab]),
+        title: tab == 0
+            ? Semantics(label: 'MoneyTrack, personal finance', excludeSemantics: true, child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(TextSpan(text: 'Money', children: [TextSpan(text: 'Track',
+                    style: TextStyle(color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xff10b981) : const Color(0xff047857)))])),
+                  Text('PERSONAL FINANCE', style: Theme.of(context).textTheme.labelSmall),
+                ],
+              ))
+            : Text(['Home', 'Wallets', 'Add', 'Reports', 'More'][tab]),
         actions: [
           if (Platform.isAndroid)
             IconButton(
@@ -368,10 +382,7 @@ class _DashboardState extends ConsumerState<Dashboard>
             icon: Icon(Icons.account_balance_wallet_outlined),
             label: 'Wallets',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            label: 'Add',
-          ),
+          NavigationDestination(icon: CircleAvatar(radius: 18, backgroundColor: Color(0xff047857), child: Icon(Icons.add, color: Colors.white)), label: 'Add'),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
             label: 'Reports',
@@ -492,25 +503,33 @@ class _DashboardState extends ConsumerState<Dashboard>
                       ),
                       Text(
                         widget.hidden ? '••••' : lkr(balance),
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 20, runSpacing: 8, children: [
+                        Text('Income this month\n${lkr(data.income)}'),
+                        Text('Expenses this month\n${lkr(data.expense)}'),
+                      ]),
                     ],
                   ),
                 ),
               ),
-              totals,
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
-                  for (final (kind, label) in [
-                    (EntryKind.income, 'Income'),
-                    (EntryKind.expense, 'Expense'),
-                    (EntryKind.transfer, 'Transfer'),
-                  ])
-                    FilledButton.tonal(
-                      onPressed: () => entry(data.wallets, kind: kind),
-                      child: Text(label),
-                    ),
+                  for (final (kind, label, icon, color) in [
+                    (EntryKind.income, 'Income', Icons.south_west, const Color(0xff059669)),
+                    (EntryKind.expense, 'Expense', Icons.north_east, const Color(0xffdc2626)),
+                    (EntryKind.transfer, 'Transfer', Icons.swap_horiz, const Color(0xff2563eb)),
+                    (null, 'Savings', Icons.savings_outlined, const Color(0xffeab308)),
+                  ]) OutlinedButton.icon(
+                    onPressed: kind == null
+                        ? () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const SavingsPage()))
+                        : () => entry(data.wallets, kind: kind),
+                    icon: Icon(icon, color: color),
+                    label: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                  ),
                 ],
               ),
               if (Platform.isAndroid)
@@ -591,13 +610,16 @@ class WeeklyChart extends StatelessWidget {
                   child: Column(
                     children: [
                       SizedBox(
-                        height: 70,
+                        height: 54,
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: Container(
                             width: 12,
-                            height: 2 + 68 * amount / peak,
-                            color: Theme.of(context).colorScheme.primary,
+                            height: 2 + 52 * amount / peak,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              color: index.isEven ? const Color(0xff2563eb) : const Color(0xff059669),
+                            ),
                           ),
                         ),
                       ),
@@ -802,7 +824,7 @@ class _EntryFormState extends State<EntryForm> {
               TextFormField(
                 initialValue: widget.row == null
                     ? null
-                    : lkr(widget.row!['amount'] as int).substring(4),
+                    : minorInput(widget.row!['amount'] as int),
                 decoration: const InputDecoration(labelText: 'Amount (LKR)'),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,

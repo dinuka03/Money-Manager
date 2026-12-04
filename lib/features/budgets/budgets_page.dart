@@ -214,7 +214,7 @@ class _BudgetFormState extends State<_BudgetForm> {
             TextFormField(
               initialValue: widget.original == null
                   ? null
-                  : lkr(widget.original!.limit).substring(4),
+                  : minorInput(widget.original!.limit),
               decoration: const InputDecoration(labelText: 'Limit (LKR)'),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
