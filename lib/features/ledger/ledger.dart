@@ -8,6 +8,7 @@ import '../budgets/budget.dart';
 import 'money.dart';
 
 part 'financial_ledger.dart';
+part 'financial_extensions.dart';
 part 'ledger_backup.dart';
 
 enum EntryKind { income, expense, transfer }
@@ -100,7 +101,7 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 6,
+        version: 7,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
@@ -108,6 +109,7 @@ class Ledger {
           if (from < 4) await _createOrganization(db);
           if (from < 5) await _createFinance(db);
           if (from < 6) await _createBackupTables(db);
+          if (from < 7) await _createFinancialExtensions(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -132,6 +134,7 @@ class Ledger {
           await _createOrganization(db);
           await _createFinance(db);
           await _createBackupTables(db);
+          await _createFinancialExtensions(db);
         },
       ),
     );
@@ -156,8 +159,11 @@ class Ledger {
     )''');
   }
 
-  Future<List<LedgerRow>> customCategories() async =>
-      (await _database).query('custom_categories', orderBy: 'kind, name');
+  Future<List<LedgerRow>> customCategories({bool includeArchived = false}) async =>
+      (await _database).rawQuery('''
+      SELECT c.*, CASE WHEN a.name IS NULL THEN 0 ELSE 1 END AS archived
+      FROM custom_categories c LEFT JOIN archived_categories a USING(kind, name)
+      ${includeArchived ? '' : 'WHERE a.name IS NULL'} ORDER BY c.kind, c.name''');
 
   Future<void> createCategory(
     EntryKind kind,
@@ -184,8 +190,8 @@ class Ledger {
             (!builtIn.contains(parent) &&
                 (await db.query(
                   'custom_categories',
-                  where: 'kind = ? AND name = ?',
-                  whereArgs: [kind.name, parent],
+                  where: 'kind = ? AND name = ? AND NOT EXISTS (SELECT 1 FROM archived_categories WHERE kind = ? AND name = ?)',
+                  whereArgs: [kind.name, parent, kind.name, parent],
                 )).isEmpty))) {
       throw ArgumentError('Invalid parent category');
     }
@@ -376,6 +382,22 @@ class Ledger {
     GROUP BY g.id ORDER BY g.id DESC
   ''');
 
+  Future<List<LedgerRow>> savingsHistory(int goal) async =>
+      (await _database).query('savings_movements', where: 'goal = ?', whereArgs: [goal],
+        orderBy: 'occurred DESC, id DESC', limit: 30);
+
+  Future<List<LedgerRow>> savingsMonthly(DateTime now) async =>
+      (await _database).rawQuery('''
+      SELECT strftime('%Y-%m', occurred / 1000, 'unixepoch', 'localtime') AS month,
+        SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS contributed,
+        SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS withdrawn,
+        SUM(amount) AS net
+      FROM savings_movements WHERE occurred >= ? AND occurred <= ?
+      GROUP BY month ORDER BY month DESC''', [
+        DateTime(now.year, now.month - 5).millisecondsSinceEpoch,
+        now.millisecondsSinceEpoch,
+      ]);
+
   Future<void> moveSavings(int goal, int amount) async {
     if (amount == 0 || amount.abs() > maxMinor) {
       throw ArgumentError('Invalid amount');
@@ -536,8 +558,8 @@ class Ledger {
     } else {
       await db.transaction((tx) async {
         final links = await tx.rawQuery(
-          'SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ? LIMIT 1',
-          [id, id],
+          'SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ? UNION ALL SELECT 1 FROM shared_expense_shares WHERE original = ? LIMIT 1',
+          [id, id, id],
         );
         if (links.isNotEmpty) {
           throw StateError('This transaction has linked records');
@@ -612,25 +634,30 @@ class Ledger {
     );
   }
 
-  Future<List<LedgerRow>> mealTotals(DateTime now) async {
+  Future<List<LedgerRow>> mealTotals(DateTime now, {bool allFood = false, int? wallet}) async {
     final week = budgetWindow(BudgetPeriod.weekly, now);
     final month = budgetWindow(BudgetPeriod.monthly, now);
     final first = week.start.isBefore(month.start) ? week.start : month.start;
     return (await _database).rawQuery(
       '''
       SELECT category,
+        SUM(CASE WHEN occurred >= ? THEN amount ELSE 0 END) AS today,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS week,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS month
-      FROM money_activity WHERE kind = 'expense' AND category IN (?, ?, ?)
+      FROM money_activity WHERE kind = 'expense'
+        AND ${allFood ? "(category = 'Food and Drinks' OR category LIKE 'Food and Drinks / %')" : 'category IN (?, ?, ?)'}
+        ${wallet == null ? '' : 'AND wallet = ?'}
         AND occurred >= ? AND occurred <= ?
-      GROUP BY category
+      GROUP BY category ORDER BY category
     ''',
       [
+        DateTime(now.year, now.month, now.day).millisecondsSinceEpoch,
         week.start.millisecondsSinceEpoch,
         week.end.millisecondsSinceEpoch,
         month.start.millisecondsSinceEpoch,
         month.end.millisecondsSinceEpoch,
-        ...trackedMeals,
+        if (!allFood) ...trackedMeals,
+        ?wallet,
         first.millisecondsSinceEpoch,
         now.millisecondsSinceEpoch,
       ],

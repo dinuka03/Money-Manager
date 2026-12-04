@@ -114,6 +114,68 @@ void main() {
     expect(await ledger.history(), hasLength(2));
   });
 
+  test('interest is separate from principal and reversal is idempotent', () async {
+    final now = DateTime.now();
+    await ledger.createDebt(title: 'Loan', direction: DebtDirection.borrowed,
+      wallet: wallet, principal: 2000, interest: 300, date: now);
+    final id = (await ledger.debtsWithBalances()).single['id'] as int;
+    await ledger.repayDebt(id, wallet, 800, now, interest: 100);
+    await expectLater(ledger.repayDebt(id, wallet, 0, now, interest: 201), throwsStateError);
+    expect((await ledger.snapshot()).expense, 100);
+    expect((await ledger.snapshot()).wallets.single['balance'], 11100);
+    final rows = await ledger.debtRepayments(id);
+    final payment = rows.singleWhere((row) => row['component'] == 'interest')['id'] as int;
+    await ledger.reverseFinancialRecord('interest', payment);
+    await ledger.reverseFinancialRecord('interest', payment);
+    final debt = (await ledger.debtsWithBalances()).single;
+    expect(debt['principal_due'], 1200);
+    expect(debt['interest_due'], 300);
+    expect((await ledger.snapshot()).wallets.single['balance'], 11200);
+    expect((await ledger.snapshot()).expense, 0);
+  });
+
+  test('shared settlements reduce spending once and coordinate with refunds', () async {
+    final now = DateTime.now();
+    await ledger.saveEntry(kind: EntryKind.expense, wallet: wallet, amount: 1000,
+      category: 'Food and Drinks / Lunch', note: '', date: now);
+    final expense = (await ledger.history()).single['id'] as int;
+    await ledger.addExpenseShare(expense, 'Person A', 400);
+    await ledger.recordRefund(expense, 200, now);
+    await expectLater(ledger.recordRefund(expense, 401, now), throwsStateError);
+    final share = (await ledger.expenseShares(expense)).single['id'] as int;
+    await ledger.settleExpenseShare(share, wallet, 300, now);
+    await expectLater(ledger.settleExpenseShare(share, wallet, 101, now), throwsStateError);
+    final food = (await ledger.mealTotals(now, allFood: true, wallet: wallet)).single;
+    expect(food['today'], 500);
+    expect((await ledger.snapshot()).income, 0);
+    expect((await ledger.snapshot()).wallets.single['balance'], 9500);
+    final receipt = (await ledger.shareReceipts(share)).single['id'] as int;
+    await ledger.reverseFinancialRecord('settlement', receipt);
+    final refund = (await ledger.refundHistory(expense)).single['id'] as int;
+    await ledger.reverseFinancialRecord('refund', refund);
+    expect((await ledger.snapshot()).expense, 1000);
+    expect((await ledger.expenseShares(expense)).single['received'], 0);
+    await ledger.restoreRows(await ledger.backupRows(), preferences: '{}');
+    expect((await ledger.shareReceipts(share)).single['reversed_at'], isNotNull);
+  });
+
+  test('renaming and archiving a category preserve balances and child records', () async {
+    final now = DateTime.now();
+    await ledger.createCategory(EntryKind.expense, 'Travel');
+    await ledger.createCategory(EntryKind.expense, 'Rail', parent: 'Travel');
+    await ledger.saveEntry(kind: EntryKind.expense, wallet: wallet, amount: 450,
+      category: 'Travel / Rail', note: '', date: now);
+    await ledger.renameCategory(EntryKind.expense, 'Travel', 'Trips');
+    await ledger.archiveCategory(EntryKind.expense, 'Trips', true);
+    expect(await ledger.customCategories(), isEmpty);
+    expect(await ledger.customCategories(includeArchived: true), hasLength(2));
+    expect((await ledger.history()).single['category'], 'Trips / Rail');
+    expect((await ledger.snapshot()).expense, 450);
+    await expectLater(ledger.archiveCategory(EntryKind.expense, 'Trips / Rail', false), throwsStateError);
+    await ledger.archiveCategory(EntryKind.expense, 'Trips', false);
+    expect((await ledger.customCategories()).single['name'], 'Trips');
+  });
+
   test(
     'bill payment posts once per occurrence and keeps its month-end anchor',
     () async {

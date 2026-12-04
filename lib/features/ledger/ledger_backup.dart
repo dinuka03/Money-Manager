@@ -1,6 +1,6 @@
 part of 'ledger.dart';
 
-const _backupTables = [
+const _legacyBackupTables = [
   'wallets',
   'entries',
   'budgets',
@@ -16,6 +16,7 @@ const _backupTables = [
   'bill_payments',
   'receipts',
 ];
+const _backupTables = [..._legacyBackupTables, ..._extensionTables];
 
 extension LedgerBackup on Ledger {
   Future<void> _createBackupTables(DatabaseExecutor db) async {
@@ -51,15 +52,17 @@ extension LedgerBackup on Ledger {
     Map<String, Object?> data, {
     required String preferences,
   }) async {
-    if (data.length != _backupTables.length ||
-        !_backupTables.every(data.containsKey)) {
+    final legacy = data.length == _legacyBackupTables.length &&
+        _legacyBackupTables.every(data.containsKey);
+    if (!legacy &&
+        (data.length != _backupTables.length || !_backupTables.every(data.containsKey))) {
       throw const FormatException('Backup tables do not match');
     }
     await (await _database).transaction((tx) async {
       final tables = <String, List<LedgerRow>>{};
       var total = 0;
       for (final table in _backupTables) {
-        final source = data[table];
+        final source = legacy && _extensionTables.contains(table) ? const [] : data[table];
         if (source is! List) {
           throw const FormatException('Invalid backup table');
         }
@@ -160,9 +163,24 @@ Future<void> _validateRestoredLedger(DatabaseExecutor db) async {
   final invalid = await db.rawQuery(
     '''SELECT 1 FROM refunds r JOIN entries e ON e.id = r.original
     WHERE e.kind <> 'expense' OR r.occurred < e.occurred
-        OR (SELECT SUM(t.amount) FROM refunds t WHERE t.original = e.id) > e.amount
+    UNION ALL SELECT 1 FROM entries e
+    WHERE COALESCE((SELECT SUM(t.amount) FROM refunds t WHERE t.original = e.id AND ${_activeFinance('refund', 't')}), 0)
+        + COALESCE((SELECT SUM(s.amount) FROM shared_expense_shares s WHERE s.original = e.id), 0) > e.amount
     UNION ALL SELECT 1 FROM debt_repayments r JOIN debts d ON d.id = r.debt
-    WHERE r.occurred < d.occurred OR (SELECT SUM(t.amount) FROM debt_repayments t WHERE t.debt = d.id) > d.principal
+    WHERE r.occurred < d.occurred
+    UNION ALL SELECT 1 FROM ($_debtBalances) WHERE principal_due < 0 OR interest_due < 0
+    UNION ALL SELECT 1 FROM debt_interest_payments r JOIN debts d ON d.id = r.debt WHERE r.occurred < d.occurred
+    UNION ALL SELECT 1 FROM shared_expense_shares s JOIN entries e ON e.id = s.original
+    WHERE e.kind <> 'expense' OR (SELECT SUM(r.amount) FROM shared_expense_receipts r
+        WHERE r.share = s.id AND ${_activeFinance('settlement', 'r')}) > s.amount
+    UNION ALL SELECT 1 FROM shared_expense_receipts r JOIN shared_expense_shares s ON s.id = r.share
+        JOIN entries e ON e.id = s.original WHERE r.occurred < e.occurred
+    UNION ALL SELECT 1 FROM financial_reversals x
+    WHERE NOT CASE x.kind WHEN 'refund' THEN EXISTS (SELECT 1 FROM refunds WHERE id = x.record)
+        WHEN 'principal' THEN EXISTS (SELECT 1 FROM debt_repayments WHERE id = x.record)
+        WHEN 'interest' THEN EXISTS (SELECT 1 FROM debt_interest_payments WHERE id = x.record)
+        WHEN 'settlement' THEN EXISTS (SELECT 1 FROM shared_expense_receipts WHERE id = x.record)
+        ELSE 0 END
     UNION ALL SELECT 1 FROM savings_movements GROUP BY goal HAVING SUM(amount) < 0
     UNION ALL SELECT 1 FROM bill_payments p JOIN entries e ON e.id = p.entry
     WHERE e.kind <> 'expense'

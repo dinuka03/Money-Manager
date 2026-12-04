@@ -11,6 +11,47 @@ final _goals = FutureProvider.autoDispose(
 class SavingsPage extends ConsumerWidget {
   const SavingsPage({super.key});
 
+  Future<void> _report(BuildContext context, WidgetRef ref, {LedgerRow? goal}) async {
+    final ledger = ref.read(ledgerProvider);
+    try {
+      final rows = goal == null
+          ? await ledger.savingsMonthly(DateTime.now())
+          : await ledger.savingsHistory(goal['id'] as int);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(goal == null ? 'Savings by month' : goal['title'] as String),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (rows.isEmpty) const Text('No savings movements yet.'),
+              for (final row in rows)
+                if (goal == null)
+                  ListTile(
+                    title: Text('${row['month']} · ${lkr(row['net'] as int)} net'),
+                    subtitle: Text('${lkr(row['contributed'] as int)} contributed\n${lkr(row['withdrawn'] as int)} withdrawn'),
+                  )
+                else
+                  ListTile(
+                    title: Text(lkr(row['amount'] as int)),
+                    subtitle: Text(financialDay(DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int))),
+                  ),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load the savings report.')),
+        );
+      }
+    }
+  }
+
   Future<void> edit(
     BuildContext context,
     WidgetRef ref, {
@@ -78,6 +119,10 @@ class SavingsPage extends ConsumerWidget {
                       icon: const Icon(Icons.add),
                       label: const Text('New goal'),
                     ),
+                    TextButton(
+                      onPressed: () => _report(context, ref),
+                      child: const Text('Six-month savings report'),
+                    ),
                   ],
                 );
               }
@@ -117,6 +162,10 @@ class SavingsPage extends ConsumerWidget {
                                     withdraw: true,
                                   ),
                             child: const Text('Withdraw'),
+                          ),
+                          TextButton(
+                            onPressed: () => _report(context, ref, goal: row),
+                            child: const Text('Recent movements'),
                           ),
                         ],
                       ),

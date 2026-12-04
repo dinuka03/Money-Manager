@@ -82,7 +82,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           'hidden': widget.prefs.getBool('hidden') ?? false,
         };
         final doc = jsonEncode({
-          'format': 1,
+          'format': 2,
           'settings': settings,
           'reminders': await protectedFiles.invokeMethod<String>('reminders'),
           'ledger': await ledger.backupRows(),
@@ -101,7 +101,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       });
       if (doc == null || !mounted) return;
       final data = jsonDecode(doc) as Map<String, Object?>;
-      if (data['format'] != 1 ||
+      if ((data['format'] != 1 && data['format'] != 2) ||
           data['reminders'] is! String ||
           data['ledger'] is! Map<String, Object?>) {
         throw const FormatException('Unsupported backup');

@@ -102,6 +102,16 @@ void main() {
       final row = await populate(previous);
       await previous.dispose();
       final raw = await databaseFactoryFfi.openDatabase(path);
+      for (final table in [
+        'financial_reversals',
+        'shared_expense_receipts',
+        'shared_expense_shares',
+        'debt_interest_payments',
+        'debt_interest_terms',
+        'archived_categories',
+      ]) {
+        await raw.execute('DROP TABLE $table');
+      }
       await raw.execute('DROP TABLE receipts');
       await raw.execute('DROP TABLE backup_preferences');
       await raw.setVersion(5);

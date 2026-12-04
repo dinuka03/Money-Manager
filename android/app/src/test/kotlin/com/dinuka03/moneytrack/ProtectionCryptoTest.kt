@@ -31,4 +31,11 @@ class ProtectionCryptoTest {
         assertEquals(60_000L, pinDelayMillis(6))
         assertEquals(900_000L, pinDelayMillis(Int.MAX_VALUE))
     }
+
+    @Test fun backupSizeLimitRejectsOversizedInputBeforeDerivingAKey() {
+        val oversized = ByteArray(MAX_BACKUP_BYTES + 50)
+        val password = "fixture backup phrase".toCharArray()
+        assertThrows(IllegalArgumentException::class.java) { encryptBackup(oversized, password, sha256 = true) }
+        assertThrows(IllegalArgumentException::class.java) { decryptBackup(oversized, password) }
+    }
 }
