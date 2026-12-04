@@ -1,9 +1,12 @@
 const maxMinor = 999999999999;
 
 int? parseMinor(String input) {
-  final match = RegExp(r'^(\d{1,10})(?:\.(\d{1,2}))?$').firstMatch(input.trim());
+  final match = RegExp(
+    r'^(\d{1,10})(?:\.(\d{1,2}))?$',
+  ).firstMatch(input.trim());
   if (match == null) return null;
-  return int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return int.parse(match[1]!) * 100 +
+      int.parse((match[2] ?? '').padRight(2, '0'));
 }
 
 String lkr(int amount) {

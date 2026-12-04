@@ -8,16 +8,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('empty dashboard renders and balance can be hidden', (tester) async {
+  testWidgets('empty dashboard renders and balance can be hidden', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [snapshotProvider.overrideWith((ref) async => (
-        wallets: <LedgerRow>[], entries: <LedgerRow>[], income: 0, expense: 0,
-        week: List<int>.filled(7, 0),
-      ))],
-      child: MoneyTrack(prefs: prefs),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          snapshotProvider.overrideWith(
+            (ref) async => (
+              wallets: <LedgerRow>[],
+              entries: <LedgerRow>[],
+              income: 0,
+              expense: 0,
+              week: List<int>.filled(7, 0),
+            ),
+          ),
+        ],
+        child: MoneyTrack(prefs: prefs),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('MoneyTrack'), findsOneWidget);
     expect(find.byTooltip('Hide balance'), findsOneWidget);

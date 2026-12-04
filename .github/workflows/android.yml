@@ -36,18 +36,7 @@ jobs:
         run: |
           git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get
-      - name: Prepare formatting and lockfile for first cloud run
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        run: dart format lib test
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        with:
-          name: resolved-sources
-          path: |
-            lib/
-            test/
-            pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - name: Check format
         run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
