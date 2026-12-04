@@ -62,6 +62,9 @@ jobs:
       - name: Install Android build packages
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - run: flutter build apk --debug
+      - name: Test Android reminder schedule
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest
       - name: Verify APK signature
         run: '"${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-debug.apk'
       - uses: actions/upload-artifact@v4

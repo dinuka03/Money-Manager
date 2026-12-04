@@ -5,9 +5,10 @@ import 'ledger.dart';
 import 'money.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
-  const HistoryPage({super.key, required this.wallets});
+  const HistoryPage({super.key, required this.wallets, this.mealsOnly = false});
 
   final List<LedgerRow> wallets;
+  final bool mealsOnly;
 
   @override
   ConsumerState<HistoryPage> createState() => _HistoryPageState();
@@ -64,6 +65,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 ? null
                 : DateTime(end.year, end.month, end.day + 1),
             search: appliedSearch,
+            mealsOnly: widget.mealsOnly,
           );
       if (!mounted) return;
       setState(() {
@@ -95,7 +97,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     final names = {for (final row in widget.wallets) row['id']: row['name']};
     final dates = range;
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaction history')),
+      appBar: AppBar(title: Text(widget.mealsOnly ? 'Meal expense history' : 'Transaction history')),
       body: Column(
         children: [
           Padding(
@@ -121,7 +123,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                DropdownButton<EntryKind>(
+                if (!widget.mealsOnly) DropdownButton<EntryKind>(
                   value: kind,
                   items: [
                     const DropdownMenuItem(child: Text('All types')),

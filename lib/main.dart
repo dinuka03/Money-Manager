@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +8,9 @@ import 'features/budgets/budgets_page.dart';
 import 'features/ledger/history_page.dart';
 import 'features/ledger/ledger.dart';
 import 'features/ledger/money.dart';
+import 'features/reminders/reminder_bridge.dart';
+import 'features/reminders/meal_report.dart';
+import 'features/reminders/reminders_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -151,8 +156,55 @@ class Dashboard extends ConsumerStatefulWidget {
   ConsumerState<Dashboard> createState() => _DashboardState();
 }
 
-class _DashboardState extends ConsumerState<Dashboard> {
+class _DashboardState extends ConsumerState<Dashboard> with WidgetsBindingObserver {
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Platform.isAndroid) return;
+    WidgetsBinding.instance.addObserver(this);
+    reminderChannel.setMethodCallHandler((call) async {
+      if (call.method == 'routeChanged') await openNotificationEntry();
+      if (call.method == 'settingsChanged' && mounted) ref.invalidate(remindersProvider);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => openNotificationEntry());
+  }
+
+  @override
+  void dispose() {
+    if (Platform.isAndroid) {
+      WidgetsBinding.instance.removeObserver(this);
+      reminderChannel.setMethodCallHandler(null);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) ref.invalidate(remindersProvider);
+  }
+
+  Future<void> openNotificationEntry() async {
+    try {
+      final route = await reminderChannel.invokeMethod<String>('takeRoute');
+      if (route == null || !mounted) return;
+      final data = await ref.read(snapshotProvider.future);
+      if (!mounted) return;
+      await entry(data.wallets, kind: route == 'income' ? EntryKind.income : EntryKind.expense,
+        initialCategory: mealCategories[route]);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the notification transaction.')),
+        );
+      }
+    }
+  }
+
+  void openReminders() {
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const RemindersPage()));
+  }
 
   void openHistory(List<LedgerRow> wallets) {
     Navigator.of(context).push<void>(
@@ -164,6 +216,7 @@ class _DashboardState extends ConsumerState<Dashboard> {
     try {
       await action(ref.read(ledgerProvider));
       if (mounted) ref.invalidate(snapshotProvider);
+      await refreshQuickNotification();
       return true;
     } catch (_) {
       if (mounted) {
@@ -193,10 +246,13 @@ class _DashboardState extends ConsumerState<Dashboard> {
     List<LedgerRow> wallets, {
     EntryKind kind = EntryKind.expense,
     LedgerRow? row,
+    String? initialCategory,
   }) async {
     if (wallets.isEmpty) {
       await wallet();
-      return;
+      if (!mounted) return;
+      wallets = (await ref.read(snapshotProvider.future)).wallets;
+      if (wallets.isEmpty || !mounted) return;
     }
     if (kind == EntryKind.transfer && wallets.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -206,7 +262,7 @@ class _DashboardState extends ConsumerState<Dashboard> {
     }
     final draft = await showDialog<Draft>(
       context: context,
-      builder: (_) => EntryForm(wallets: wallets, start: kind, row: row),
+      builder: (_) => EntryForm(wallets: wallets, start: kind, row: row, initialCategory: initialCategory),
     );
     if (draft != null && mounted) {
       await save(
@@ -258,10 +314,12 @@ class _DashboardState extends ConsumerState<Dashboard> {
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(snapshotProvider);
+    final upcoming = nextMealReminder(ref.watch(remindersProvider).valueOrNull, DateTime.now());
     return Scaffold(
       appBar: AppBar(
         title: Text(['MoneyTrack', 'Wallets', 'Add', 'Reports', 'More'][tab]),
         actions: [
+          if (Platform.isAndroid) IconButton(tooltip: 'Reminders', icon: const Icon(Icons.notifications_outlined), onPressed: openReminders),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
@@ -350,6 +408,9 @@ class _DashboardState extends ConsumerState<Dashboard> {
               totals,
               const Text('Expenses over the last seven days'),
               chart,
+              Card(child: ListTile(title: const Text('Meal expense report'),
+                onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => MealReport(wallets: data.wallets))),
+              )),
             ],
             4 => <Widget>[
               Card(
@@ -420,6 +481,13 @@ class _DashboardState extends ConsumerState<Dashboard> {
                     ),
                 ],
               ),
+              if (Platform.isAndroid) Card(child: ListTile(
+                leading: const Icon(Icons.restaurant_outlined),
+                title: Text(upcoming?.title ?? 'Meal reminders'),
+                subtitle: Text(upcoming == null ? 'Manage your meal schedule' :
+                  '${MaterialLocalizations.of(context).formatMediumDate(upcoming.when)} · ${TimeOfDay.fromDateTime(upcoming.when).format(context)}'),
+                onTap: openReminders,
+              )),
               const Text('Expenses over the last seven days'),
               chart,
               const Text('Recent transactions'),
@@ -596,10 +664,12 @@ class EntryForm extends StatefulWidget {
     required this.wallets,
     required this.start,
     this.row,
+    this.initialCategory,
   });
   final List<LedgerRow> wallets;
   final EntryKind start;
   final LedgerRow? row;
+  final String? initialCategory;
   @override
   State<EntryForm> createState() => _EntryFormState();
 }
@@ -610,7 +680,7 @@ class _EntryFormState extends State<EntryForm> {
   late int wallet =
       (widget.row?['wallet'] ?? widget.wallets.first['id']) as int;
   late int? target = widget.row?['target'] as int?;
-  late String? category = widget.row?['category'] as String?;
+  late String? category = widget.row?['category'] as String? ?? widget.initialCategory;
   late DateTime date = widget.row == null
       ? DateTime.now()
       : DateTime.fromMillisecondsSinceEpoch(widget.row!['occurred'] as int);
