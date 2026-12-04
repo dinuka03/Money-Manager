@@ -75,7 +75,8 @@ internal class ReportExport(private val activity: Activity, messenger: BinaryMes
     }
 
     private fun writePdf(output: OutputStream, rows: List<ExportRow>) {
-        PdfDocument().use { pdf ->
+        val pdf = PdfDocument()
+        try {
             val paint = TextPaint().apply { color = Color.BLACK; textSize = 12f; isAntiAlias = true }
             rows.chunked(43).forEachIndexed { index, pageRows ->
                 val page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, index + 1).create())
@@ -95,6 +96,8 @@ internal class ReportExport(private val activity: Activity, messenger: BinaryMes
                 }
             }
             pdf.writeTo(output)
+        } finally {
+            pdf.close()
         }
     }
 
