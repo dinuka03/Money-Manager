@@ -35,9 +35,25 @@ Build 3 refines the dashboard, adds independent savings goals and configurable r
 
 Native-library compression cuts the ARM64 APK download by 52.4% compared with the uncompressed ARM64 release candidate. Android extracts the libraries on installation. Installed size, startup time, RAM and battery behavior remain unmeasured because no device was connected.
 
+## Build 4 verification
+
+Build 4 adds schema version 4, categories, recurring transactions, shopping and wish lists, spending reports, and release checks. The first preparation run identified Dart lint findings, corrected with the committed cloud formatting. A follow-up run caught a duplicate insert in the migration test fixture. Run [47359254026](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026) passed formatting, analysis, all 17 Flutter tests, all four Android reminder tests, APK signing verification for the debug artifact, both optimized builds and Flutter size analysis on app commit `00434e6`.
+
+The APKs were downloaded and checked against the artifact digest. `apksigner` verified debug build code 4 and certificate SHA-256 `8c81ed07d8f030a64f9913610dea75699cdea99cec446b57fbcdd2ba1220cc28`. All three APKs identify as `com.dinuka03.moneytrack`. The ARM64 and ARM32 release candidates remain unsigned.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Universal debug | 4 | 146,013,556 | 146.01 |
+| Optimized ARM64 | 2004 | 8,698,640 | 8.70 |
+| Optimized ARM32 | 1004 | 8,221,026 | 8.22 |
+
+ARM64 grew by 160,300 bytes relative to build 3, with 159,423 bytes of growth in the compressed Dart library. ARM32 grew by 179,924 bytes. These measurements are APK files. No connected device was available to measure installed size or test installation and upgrades.
+
+[Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15854390468) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15853952597) · [ARM64 analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15855650000)
+
 ## Continuation
 
-Build 4 adds schema version 4, categories, recurring transactions, shopping and wish lists, spending reports, and release checks. The first preparation run identified Dart lint findings, corrected with the committed cloud formatting. The signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md).
+The protected signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md). After provisioning, review the workflow at `00434e6` or a later verified build-4 application commit and approve a `signing-test-4` run. Confirm both certificate fingerprints, package identity and version codes before using the signed artifacts for device tests.
 
 Next financial work is debt principal and repayment accounting, linked refunds, and atomic expense splits. Extend ledger, budget, meal and notification totals together and test accounting and migrations. Follow with bill workflows, exports, calendar grid and localization. Implement encrypted backup and verified restore before adding the in-app installation flow. Test actual compressed installation and same-certificate upgrades on a phone before publishing.
 
