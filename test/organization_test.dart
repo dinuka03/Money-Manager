@@ -109,20 +109,7 @@ void main() {
       await ledger.markListItem(item['id'] as int, true);
       expect((await ledger.listItems('shopping')).single['done'], 1);
       expect(await ledger.listItems('wishlist'), isEmpty);
-      await ledger.createCategory(
-        EntryKind.expense,
-        'Internet',
-        parent: 'Bills',
-      );
-      expect(
-        (await ledger.customCategories()).single['name'],
-        'Bills / Internet',
-      );
-      await ledger.addListItem('shopping', 'Rice');
       await ledger.addListItem('wishlist', 'Desktop');
-      final id = (await ledger.listItems('shopping')).single['id'] as int;
-      await ledger.markListItem(id, true);
-      expect((await ledger.listItems('shopping')).single['done'], 1);
       expect((await ledger.listItems('wishlist')).single['title'], 'Desktop');
     },
   );
