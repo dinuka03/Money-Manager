@@ -53,7 +53,21 @@ ARM64 grew by 160,300 bytes relative to build 3, with 159,423 bytes of growth in
 
 ## Build 5 implementation
 
-The approved dashboard reference and owner-supplied PNG define the Build 5 visual changes. The full-resolution source is stored byte-for-byte at `assets/branding/app_icon.png`. Only the resized Android launcher and splash derivatives contribute to APK size. A preliminary CI run verified formatting, tests, rendered dashboard layouts, debug signing and packaged launcher resources. The refined screenshot run adds the Material icon font to the test renderer. The database schema remains at version 4.
+The approved dashboard reference and owner-supplied PNG define the Build 5 visual changes. The full-resolution source is stored byte-for-byte at `assets/branding/app_icon.png`. Only its resized Android launcher and splash derivatives contribute to APK size. The database remains at schema version 4.
+
+[Run 47364687086](https://github.com/dinuka03/Money-Manager/actions/runs/47364687086) passed lockfile enforcement, formatting, static analysis, all 22 Flutter tests, four native scheduler tests, debug signature verification, packaged launcher checks and both optimized builds. It verified commit `6c3c927`. The four Flutter desktop-rendered screenshots show Light and Deep Dark with Material icons at normal 390-logical-pixel width and at 320 logical pixels with 1.6× text. Larger text stacks the monthly totals and wraps the action tiles. These renders do not include Android system UI.
+
+The original source SHA-256 is `b6bdf1b2c769963290dcadb4580ee08b50b137dbb2480f420338926609808026`. An independent check verified that the visible pixels of the 324×324 adaptive foreground in the debug APK match the generated derivative. Both optimized APKs retain the approved adaptive foreground, legacy and round icon references, splash and widget resources. The debug APK was independently signature-verified. Its Android Debug certificate differs from Build 4. The optimized release candidates are unsigned and neither permanent signing nor physical-device installation has been tested.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Universal debug | 5 | 146,377,091 | 146.38 |
+| Optimized ARM64 | 2005 | 8,961,092 | 8.96 |
+| Optimized ARM32 | 1005 | 8,483,754 | 8.48 |
+
+ARM64 is 262,452 bytes larger than Build 4, with only 8,224 bytes of increase in the compressed Dart library. The launcher and splash artwork account for most of the added APK size. Installed footprint and runtime performance were not measured.
+
+[Dashboard renders](https://github.com/dinuka03/Money-Manager/actions/runs/47364687086/artifacts/15854859416) · [Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47364687086/artifacts/15854824581) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47364687086/artifacts/15857345253) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47364687086/artifacts/15855994388)
 
 ## Continuation
 
