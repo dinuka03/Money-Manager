@@ -1,0 +1,5 @@
+<resources>
+    <string name="moneytrack_widget_title">MoneyTrack shortcuts</string>
+    <string name="moneytrack_widget_income">Income</string>
+    <string name="moneytrack_widget_expense">Expense</string>
+</resources>

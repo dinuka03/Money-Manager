@@ -1,0 +1,5 @@
+<resources>
+    <string name="moneytrack_widget_title">MoneyTrack කෙටිමං</string>
+    <string name="moneytrack_widget_income">ආදායම</string>
+    <string name="moneytrack_widget_expense">වියදම</string>
+</resources>

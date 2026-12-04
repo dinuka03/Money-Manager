@@ -9,14 +9,14 @@
 - Daily, weekly and monthly spending limits, including category-level limits, remaining allowance and in-app 80% and 100% warnings.
 - Balance visibility, monthly income and expense totals, and a seven-day expense chart.
 - Persistent Light, Dark and System themes, Green, Blue and Gold accents, and Reduce Motion.
-- Original Android launcher icon and Android 12+ branded splash. The supplied icon reference was absent from the checkout.
+- Approved original Android launcher artwork with adaptive, legacy and round resources, and a branded launch splash.
 
 ## Pending
 
 - Wallet management after creation, category rename and archive, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
 - Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
-- Hardware verification of reminder delivery, scheduling and actions. Home screen widgets are pending.
-- Wallet, food and savings report expansions, a calendar grid, PDF and Excel export.
+- Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
+- Wallet, food and savings report expansions, PDF and Excel export.
 - Bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries.
 - Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update installation, production signing and release.
 
@@ -40,3 +40,9 @@
 - Shopping and wish lists with item completion and removal.
 - Date-range income and expense totals, expense categories and daily spending lists.
 - On-demand GitHub release checks with ABI-aware selection and browser-based release review.
+
+## Build 5 implementation
+
+- Refined dashboard based on the approved reference, with compact normal-size controls and larger-text reflow.
+- In-range monthly spending calendar and daily amounts in the spending report.
+- Android home-screen shortcuts for opening MoneyTrack and entering income or expenses. The widget displays no ledger amounts and uses no periodic background updates.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0+5 Android test build
+
+- Corrected the dashboard hierarchy, action tiles, accent colors and compact balance layout.
+- Packaged the owner-supplied icon for Android launchers and the splash screen.
+- Added the spending calendar and Android home-screen transaction shortcuts.
+
 ## 1.0.0+4 Android test build
 
 - Added custom categories, recurring income and expenses, personal lists, and date-range and daily spending reports.

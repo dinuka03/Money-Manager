@@ -373,7 +373,9 @@ class _DashboardState extends ConsumerState<Dashboard>
     );
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: tab == 0 ? MediaQuery.textScalerOf(context).scale(31) + 29 : null,
+        toolbarHeight: tab == 0
+            ? MediaQuery.textScalerOf(context).scale(31) + 29
+            : null,
         title: tab == 0
             ? Semantics(
                 label: 'MoneyTrack, personal finance',
@@ -382,7 +384,10 @@ class _DashboardState extends ConsumerState<Dashboard>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('PERSONAL FINANCE', style: Theme.of(context).textTheme.labelSmall),
+                    Text(
+                      'PERSONAL FINANCE',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
                     Text.rich(
                       TextSpan(
                         text: 'Money',
@@ -399,7 +404,9 @@ class _DashboardState extends ConsumerState<Dashboard>
                           ),
                         ],
                       ),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -409,7 +416,10 @@ class _DashboardState extends ConsumerState<Dashboard>
           if (Theme.of(context).platform == TargetPlatform.android)
             IconButton(
               tooltip: 'Reminders',
-              icon: const Icon(Icons.notifications_outlined, color: Color(0xffeab308)),
+              icon: const Icon(
+                Icons.notifications_outlined,
+                color: Color(0xffeab308),
+              ),
               onPressed: openReminders,
             ),
           IconButton(
@@ -573,42 +583,86 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ],
             _ => <Widget>[
-              BalancePanel(balance: balance, income: data.income, expense: data.expense,
-                hidden: widget.hidden, toggle: widget.toggle),
-              QuickActions(actions: [
-                (label: 'Income', icon: Icons.add_rounded, color: const Color(0xff059669),
-                  onTap: () => entry(data.wallets, kind: EntryKind.income)),
-                (label: 'Expense', icon: Icons.remove_rounded, color: Theme.of(context).colorScheme.error,
-                  onTap: () => entry(data.wallets, kind: EntryKind.expense)),
-                (label: 'Transfer', icon: Icons.swap_horiz_rounded, color: const Color(0xff2563eb),
-                  onTap: () => entry(data.wallets, kind: EntryKind.transfer)),
-                (label: 'Savings', icon: Icons.savings_outlined, color: const Color(0xffeab308),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const SavingsPage()),
-                  )),
-              ]),
+              BalancePanel(
+                balance: balance,
+                income: data.income,
+                expense: data.expense,
+                hidden: widget.hidden,
+                toggle: widget.toggle,
+              ),
+              QuickActions(
+                actions: [
+                  (
+                    label: 'Income',
+                    icon: Icons.add_rounded,
+                    color: const Color(0xff059669),
+                    onTap: () => entry(data.wallets, kind: EntryKind.income),
+                  ),
+                  (
+                    label: 'Expense',
+                    icon: Icons.remove_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                    onTap: () => entry(data.wallets, kind: EntryKind.expense),
+                  ),
+                  (
+                    label: 'Transfer',
+                    icon: Icons.swap_horiz_rounded,
+                    color: const Color(0xff2563eb),
+                    onTap: () => entry(data.wallets, kind: EntryKind.transfer),
+                  ),
+                  (
+                    label: 'Savings',
+                    icon: Icons.savings_outlined,
+                    color: const Color(0xffeab308),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const SavingsPage()),
+                    ),
+                  ),
+                ],
+              ),
               if (Theme.of(context).platform == TargetPlatform.android)
                 Card(
                   color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xff352900) : const Color(0xfffff4cf),
+                      ? const Color(0xff352900)
+                      : const Color(0xfffff4cf),
                   child: ListTile(
                     dense: true,
-                    leading: const ActionTileIcon(icon: Icons.restaurant_rounded, color: Color(0xffeab308)),
-                    title: Text(upcoming == null ? 'Meal reminders' : 'Next meal', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    leading: const ActionTileIcon(
+                      icon: Icons.restaurant_rounded,
+                      color: Color(0xffeab308),
+                    ),
+                    title: Text(
+                      upcoming == null ? 'Meal reminders' : 'Next meal',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
-                      upcoming == null ? 'Manage your meal schedule'
-                        : '${upcoming.title} at ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
+                      upcoming == null
+                          ? 'Manage your meal schedule'
+                          : '${upcoming.title} at ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: openReminders,
                   ),
                 ),
-              Text('Expenses (last 7 days)', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'Expenses (last 7 days)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               chart,
-              Row(children: [
-                Expanded(child: Text('Recent transactions', style: Theme.of(context).textTheme.titleSmall)),
-                TextButton(onPressed: () => openHistory(data.wallets), child: const Text('See all')),
-              ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Recent transactions',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => openHistory(data.wallets),
+                    child: const Text('See all'),
+                  ),
+                ],
+              ),
               if (data.entries.isEmpty)
                 const Text('Your transactions will appear here.'),
               for (final row in data.entries)
@@ -683,11 +737,14 @@ class WeeklyChart extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        MaterialLocalizations.of(context).narrowWeekdays[DateTime(
-                          now.year,
-                          now.month,
-                          now.day - 6 + index,
-                        ).weekday % 7],
+                        MaterialLocalizations.of(
+                          context,
+                        ).narrowWeekdays[DateTime(
+                              now.year,
+                              now.month,
+                              now.day - 6 + index,
+                            ).weekday %
+                            7],
                       ),
                     ],
                   ),

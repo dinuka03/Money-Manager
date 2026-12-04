@@ -78,7 +78,10 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                   ),
                   data: (data) {
                     final rows = calendar ? data.days : data.categories;
-                    final showGrid = calendar && range.start.year == range.end.year && range.start.month == range.end.month;
+                    final showGrid =
+                        calendar &&
+                        range.start.year == range.end.year &&
+                        range.start.month == range.end.month;
                     final headerCount = showGrid ? 2 : 1;
                     return ListView.builder(
                       itemCount: rows.length + headerCount,
@@ -94,7 +97,14 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                           );
                         }
                         if (showGrid && index == 1) {
-                          return SpendingCalendar(range: range, totals: {for (final row in data.days) DateTime.parse(row['day'] as String): row['total'] as int});
+                          return SpendingCalendar(
+                            range: range,
+                            totals: {
+                              for (final row in data.days)
+                                DateTime.parse(row['day'] as String):
+                                    row['total'] as int,
+                            },
+                          );
                         }
                         final row = rows[index - headerCount];
                         final label = calendar

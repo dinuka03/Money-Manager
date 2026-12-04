@@ -58,6 +58,7 @@ jobs:
         env:
           MONEYTRACK_SCREENSHOTS: ${{ runner.temp }}/moneytrack-dashboard
           MONEYTRACK_SCREENSHOT_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          MONEYTRACK_SCREENSHOT_ICONS: ${{ runner.temp }}/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf
       - uses: actions/upload-artifact@v4
         with:
           name: MoneyTrack-dashboard-screenshots

@@ -139,12 +139,7 @@ internal class Reminders(context: Context) {
         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun open(route: String): PendingIntent = PendingIntent.getActivity(
-        app, 0, Intent(app, MainActivity::class.java).setAction("com.dinuka03.moneytrack.OPEN.$route")
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra("moneytrackRoute", route),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    private fun open(route: String): PendingIntent = moneyTrackRoute(app, route)
 
     fun handle(intent: Intent) {
         val id = intent.getIntExtra("id", -1)

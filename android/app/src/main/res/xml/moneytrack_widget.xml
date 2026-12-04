@@ -1,0 +1,8 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/moneytrack_widget"
+    android:minWidth="180dp"
+    android:minHeight="85dp"
+    android:previewImage="@drawable/moneytrack_splash"
+    android:resizeMode="horizontal"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

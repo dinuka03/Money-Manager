@@ -1,6 +1,8 @@
 # UI design
 
-Home presents the MoneyTrack wordmark with green Track text, a PERSONAL FINANCE subtitle, Reminders and Settings, and a combined balance and monthly totals card. Income, Expense, Transfer and Savings quick actions use green, red, blue and gold icons. The meal card precedes the blue and green expense chart and recent transactions. The bottom destinations remain Home, Wallets, Add, Reports and More with a green center Add button. Display amounts use Rs. while the ledger stores LKR minor units.
+Home places PERSONAL FINANCE above the bold MoneyTrack wordmark and uses a golden notification bell. The balance card separates the total from the side-by-side monthly income and expense figures with a subtle divider. The four square quick actions use green, red, royal blue and gold with labels below. The next meal card uses gold accents and sits above the compact expense chart and recent transactions. At narrow widths or larger text sizes, the quick actions wrap into two columns and the monthly figures can stack. The bottom destinations are Home, Wallets, Add, Reports and More with a green center Add button.
+
+The supplied PNG is stored unchanged at `assets/branding/app_icon.png`. Android packages proportional raster derivatives for density-specific legacy and round icons, an inset adaptive foreground, and the launch splash. The original full-resolution source is not bundled as an additional Flutter asset.
 
 | Role | Light | Dark |
 | --- | --- | --- |

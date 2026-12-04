@@ -18,7 +18,7 @@ The `android-signing` environment already requires repository-owner review and i
 
 - Environment secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` hold the encoded PKCS12 file and its password. Treat the encoded file like the key itself.
 - Environment variables `ANDROID_KEY_ALIAS` and `ANDROID_SIGNER_SHA256` hold the key alias and SHA-256 certificate fingerprint from `keytool -list -v`.
-- Tag the reviewed commit with `signing-test-4` for build 4. Approve the waiting `android-signing` job only after confirming the run references that commit and the reviewed `.github/workflows/android.yml`. The job checks the pinned certificate, package ID, architecture and expected ABI-specific version code before uploading test APKs.
+- Tag the reviewed commit with `signing-test-5` for build 5. Approve the waiting `android-signing` job only after confirming the run references that commit and the reviewed `.github/workflows/android.yml`. The job checks the pinned certificate, package ID, architecture and expected ABI-specific version code before uploading test APKs.
 - Keep two encrypted backups in separate owner-controlled locations and store the recovery instructions and password separately. Periodically verify a backup against the saved fingerprint.
 
 Builds 1 and 2 used different debug keys. A fresh permanent key cannot upgrade either build in place. Preserve existing installations. To verify future upgrades, sign two increasing version codes with the same owner key, install the first on a test phone, enter mock records, then install the second using `adb install -r` and check those records.

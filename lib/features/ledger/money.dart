@@ -14,5 +14,10 @@ String minorInput(int amount) {
   return '${amount < 0 ? '-' : ''}${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')}';
 }
 
-String lkr(int amount) =>
-    '${amount < 0 ? '-' : ''}Rs. ${minorInput(amount.abs())}';
+final _digitGroups = RegExp(r'\B(?=(\d{3})+\b)');
+
+String lkr(int amount) {
+  final parts = minorInput(amount.abs()).split('.');
+  final whole = parts.first.replaceAll(_digitGroups, ',');
+  return '${amount < 0 ? '-' : ''}Rs. $whole.${parts.last}';
+}
