@@ -4,6 +4,12 @@ Development is on `develop`. The Flutter Android scaffold was generated in [boot
 
 Run `47345243941` passed formatting and static analysis, then exposed an incompatibility between the SQLite FFI adapter and its transitive SQLite dependency. Run `47345671795` passed all six tests with a compatible SQLite dependency and found the runner lacked `sdkmanager` on its `PATH`. The budget migration milestone adds an explicit SDK setup step. Use the committed lockfile for regular builds.
 
+## Verified Android milestone
+
+[Run 47346927371](https://github.com/dinuka03/Money-Manager/actions/runs/47346927371) succeeded on application commit `d5b8fcc`. It enforced the lockfile, checked Dart formatting, passed Flutter analysis and all seven automated tests, compiled the debug APK and verified its Android signature. The test suite covered integer calculations, SQLite transfer conservation and undo, paginated history, the v1-to-v2 migration and budgets, and the dashboard UI.
+
+[Download the debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47346927371/artifacts/15848792185). It is intended for testing with mock data. Physical phone checks, performance measurements, production signing and a stable release are pending.
+
 ## Continuation
 
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
