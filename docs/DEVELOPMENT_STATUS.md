@@ -16,9 +16,26 @@ Run `47345243941` passed formatting and static analysis, then exposed an incompa
 
 The application ID remains `com.dinuka03.moneytrack` and the database remains at schema version 2. A local check confirmed build number 2 and its valid APK Signature Scheme v2 signature. Its Android Debug certificate differs from build 1, which prevents an in-place installation over that APK. No Android device was connected for notification integration tests. Production signing remains pending.
 
-## Continuation
+## Build 3 verification
 
 Build 3 refines the dashboard, adds independent savings goals and configurable reminder snooze, and prepares optimized release packaging and protected signing. The first cloud pass surfaced two brace-style findings in the savings write path, corrected in the follow-up. The existing app ID stays in place. Database version 3 adds savings tables. The `android-signing` GitHub environment was configured after owner authorization with the owner as required reviewer and a `signing-test-*` tag policy. The owner-controlled key inputs and an upgrade test with two signed version codes remain pending.
+
+[Build 3 compression run](https://github.com/dinuka03/Money-Manager/actions/runs/47354970430) verified source commit `d08916d`. The lockfile, Dart formatting, analysis, 13 Flutter tests, 4 native scheduler tests, debug APK build and signature checks, both release candidate builds and ARM64 size analysis passed. The local debug APK check confirmed version `1.0.0+3`, application ID `com.dinuka03.moneytrack` and debug certificate SHA-256 `9aa412f336cdf9bc64167bda392cba22e47d5985baa67d37b86644297adbeb65`. The release candidates are unsigned. Their APK version codes are 2003 for ARM64 and 1003 for ARM32.
+
+| APK | Raw file bytes | Decimal MB |
+| --- | ---: | ---: |
+| Build 2 universal debug | 145,972,884 | 145.97 |
+| Build 3 universal debug | 145,984,304 | 145.98 |
+| Build 3 ARM64 release before compression | 17,939,016 | 17.94 |
+| Build 3 ARM64 release with compression | 8,538,340 | 8.54 |
+| Build 3 ARM32 release before compression | 15,517,302 | 15.52 |
+| Build 3 ARM32 release with compression | 8,041,102 | 8.04 |
+
+[Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47354970430/artifacts/15852686352) · [Unsigned optimized APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47354970430/artifacts/15851492077) · [Flutter ARM64 analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47354970430/artifacts/15852936452)
+
+Native-library compression cuts the ARM64 APK download by 52.4% compared with the uncompressed ARM64 release candidate. Android extracts the libraries on installation. Installed size, startup time, RAM and battery behavior remain unmeasured because no device was connected.
+
+## Continuation
 
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
 2. Verify the reminder scheduler, meal actions and quick access notification on hardware. Cover reboot, clock and time-zone changes, permission changes, Doze and force-stop. Follow up with Android home-screen widgets and any OEM-specific issues found during testing.
