@@ -611,9 +611,11 @@ class RefundPage extends ConsumerWidget {
               ),
             ),
             data: (items) {
-              final remaining =
-                  (expense['amount'] as int) -
-                  items.fold<int>(0, (sum, row) => sum + (row['amount'] as int));
+              final refunded = items.fold<int>(
+                0,
+                (sum, row) => sum + (row['amount'] as int),
+              );
+              final remaining = (expense['amount'] as int) - refunded;
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
