@@ -51,11 +51,15 @@ ARM64 grew by 160,300 bytes relative to build 3, with 159,423 bytes of growth in
 
 [Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15854390468) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15853952597) · [ARM64 analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47359254026/artifacts/15855650000)
 
+## Build 5 implementation
+
+The approved dashboard reference and owner-supplied PNG define the Build 5 visual changes. The full-resolution source is stored byte-for-byte at `assets/branding/app_icon.png`. Only the resized Android launcher and splash derivatives contribute to APK size. A preliminary CI run verified formatting, tests, rendered dashboard layouts, debug signing and packaged launcher resources. The refined screenshot run adds the Material icon font to the test renderer. The database schema remains at version 4.
+
 ## Continuation
 
-The protected signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md). After provisioning, review the workflow at `00434e6` or a later verified build-4 application commit and approve a `signing-test-4` run. Confirm both certificate fingerprints, package identity and version codes before using the signed artifacts for device tests.
+The protected signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md). After provisioning, review the verified Build 5 workflow and approve a `signing-test-5` run. Confirm both certificate fingerprints, package identity and version codes before using the signed artifacts for device tests.
 
-Next financial work is debt principal and repayment accounting, linked refunds, and atomic expense splits. Extend ledger, budget, meal and notification totals together and test accounting and migrations. Follow with bill workflows, exports, calendar grid and localization. Implement encrypted backup and verified restore before adding the in-app installation flow. Test actual compressed installation and same-certificate upgrades on a phone before publishing.
+Next financial work is debt principal and repayment accounting, linked refunds, and atomic expense splits. Extend ledger, budget, meal and notification totals together and test accounting and migrations. Follow with bills, subscriptions, exports and full Sinhala localization. Implement app locking and encrypted backup with validated restore before adding the in-app installation flow. Test compressed installation, the launcher and splash, widget shortcuts and same-certificate upgrades on a phone before publishing.
 
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
 2. Verify the reminder scheduler, meal actions and quick access notification on hardware. Cover reboot, clock and time-zone changes, permission changes, Doze and force-stop. Follow up with Android home-screen widgets and any OEM-specific issues found during testing.
