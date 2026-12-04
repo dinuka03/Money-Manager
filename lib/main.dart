@@ -12,6 +12,9 @@ import 'features/reminders/reminder_bridge.dart';
 import 'features/reminders/meal_report.dart';
 import 'features/reminders/reminders_page.dart';
 import 'features/savings/savings_page.dart';
+import 'features/organization/organization_page.dart';
+import 'features/organization/spending_report.dart';
+import 'features/updates/update_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -197,7 +200,10 @@ class _DashboardState extends ConsumerState<Dashboard>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) ref.invalidate(remindersProvider);
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(remindersProvider);
+      ref.invalidate(snapshotProvider);
+    }
   }
 
   Future<void> openNotificationEntry() async {
@@ -282,6 +288,8 @@ class _DashboardState extends ConsumerState<Dashboard>
       );
       return;
     }
+    final customCategories = await ref.read(ledgerProvider).customCategories();
+    if (!mounted) return;
     final draft = await showDialog<Draft>(
       context: context,
       builder: (_) => EntryForm(
@@ -289,9 +297,19 @@ class _DashboardState extends ConsumerState<Dashboard>
         start: kind,
         row: row,
         initialCategory: initialCategory,
+        customCategories: customCategories,
       ),
     );
     if (draft != null && mounted) {
+      final interval = draft.interval;
+      if (interval != null) {
+        await save((store) async {
+          await store.createRecurring(kind: draft.kind, wallet: draft.wallet, amount: draft.amount,
+            category: draft.category, note: draft.note, first: draft.date, interval: interval);
+          await store.postRecurring(DateTime.now());
+        });
+        return;
+      }
       await save(
         (store) => store.saveEntry(
           id: row?['id'] as int?,
@@ -475,6 +493,9 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
             ],
             3 => <Widget>[
+              Card(child: ListTile(title: const Text('Spending report'), onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const SpendingReport()),
+              ))),
               totals,
               const Text('Expenses over the last seven days'),
               chart,
@@ -490,6 +511,16 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ],
             4 => <Widget>[
+              if (Platform.isAndroid) Card(child: ListTile(title: const Text('Software update'),
+                onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const UpdatePage())))),
+              for (final (section, label) in [
+                (OrganizationSection.categories, 'Categories'),
+                (OrganizationSection.recurring, 'Recurring transactions'),
+                (OrganizationSection.shopping, 'Shopping list'),
+                (OrganizationSection.wishlist, 'Wishlist'),
+              ]) Card(child: ListTile(title: Text(label), onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => OrganizationPage(section: section, title: label)),
+              ))),
               Card(
                 child: ListTile(
                   title: const Text('Budgets'),
@@ -786,6 +817,7 @@ typedef Draft = ({
   String category,
   String note,
   DateTime date,
+  RepeatInterval? interval,
 });
 
 class EntryForm extends StatefulWidget {
@@ -795,11 +827,13 @@ class EntryForm extends StatefulWidget {
     required this.start,
     this.row,
     this.initialCategory,
+    this.customCategories = const [],
   });
   final List<LedgerRow> wallets;
   final EntryKind start;
   final LedgerRow? row;
   final String? initialCategory;
+  final List<LedgerRow> customCategories;
   @override
   State<EntryForm> createState() => _EntryFormState();
 }
@@ -816,13 +850,17 @@ class _EntryFormState extends State<EntryForm> {
       ? DateTime.now()
       : DateTime.fromMillisecondsSinceEpoch(widget.row!['occurred'] as int);
   int amount = 0;
+  RepeatInterval? interval;
   String note = '';
 
   @override
   Widget build(BuildContext context) {
-    final categories = kind == EntryKind.income
-        ? incomeCategories
-        : expenseCategories;
+    final categories = {
+      ...(kind == EntryKind.income ? incomeCategories : expenseCategories),
+      for (final row in widget.customCategories)
+        if (row['kind'] == kind.name) row['name'] as String,
+      if (category != null) category!,
+    };
     final wallets = [
       for (final item in widget.wallets)
         DropdownMenuItem<int>(
@@ -849,6 +887,10 @@ class _EntryFormState extends State<EntryForm> {
                 onChanged: (value) => setState(() {
                   kind = value!;
                   category = null;
+                  if (kind == EntryKind.transfer) {
+                    interval = null;
+                    if (date.isAfter(DateTime.now())) date = DateTime.now();
+                  }
                 }),
               ),
               DropdownButtonFormField<int>(
@@ -910,13 +952,26 @@ class _EntryFormState extends State<EntryForm> {
                 decoration: const InputDecoration(labelText: 'Note'),
                 onSaved: (value) => note = value ?? '',
               ),
+              if (widget.row == null && kind != EntryKind.transfer)
+                DropdownButtonFormField<RepeatInterval>(
+                  decoration: const InputDecoration(labelText: 'Repeat'),
+                  initialValue: interval,
+                  items: [
+                    const DropdownMenuItem(child: Text('None')),
+                    for (final value in RepeatInterval.values) DropdownMenuItem(value: value, child: Text(value.name)),
+                  ],
+                  onChanged: (value) => setState(() {
+                    interval = value;
+                    if (value == null && date.isAfter(DateTime.now())) date = DateTime.now();
+                  }),
+                ),
               OutlinedButton(
                 onPressed: () async {
                   final result = await showDatePicker(
                     context: context,
                     firstDate: DateTime(1900),
-                    lastDate: DateTime.now(),
-                    initialDate: date,
+                    lastDate: interval == null || kind == EntryKind.transfer ? DateTime.now() : DateTime(2100),
+                    initialDate: kind == EntryKind.transfer && date.isAfter(DateTime.now()) ? DateTime.now() : date,
                   );
                   if (result != null && mounted) setState(() => date = result);
                 },
@@ -945,6 +1000,7 @@ class _EntryFormState extends State<EntryForm> {
               amount: amount,
               note: note,
               date: date,
+              interval: kind == EntryKind.transfer ? null : interval,
             ));
           },
           child: const Text('Save'),

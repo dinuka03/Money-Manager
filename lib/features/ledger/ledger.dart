@@ -62,8 +62,23 @@ final ledgerProvider = Provider((ref) {
 });
 
 final snapshotProvider = FutureProvider(
-  (ref) => ref.watch(ledgerProvider).snapshot(),
+  (ref) async {
+    final ledger = ref.watch(ledgerProvider);
+    await ledger.postRecurring(DateTime.now());
+    return ledger.snapshot();
+  },
 );
+
+enum RepeatInterval { weekly, monthly }
+
+DateTime recurringDate(DateTime first, RepeatInterval interval, int ordinal) {
+  if (interval == RepeatInterval.weekly) {
+    return DateTime(first.year, first.month, first.day + 7 * ordinal);
+  }
+  final month = first.month + ordinal;
+  final last = DateTime(first.year, month + 1, 0).day;
+  return DateTime(first.year, month, first.day <= last ? first.day : last);
+}
 
 class Ledger {
   Ledger({DatabaseFactory? factory, String? path})
@@ -81,11 +96,12 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
           if (from < 3) await _createSavings(db);
+          if (from < 4) await _createOrganization(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -107,9 +123,120 @@ class Ledger {
           await db.execute('CREATE INDEX entries_target ON entries(target)');
           await _createBudgets(db);
           await _createSavings(db);
+          await _createOrganization(db);
         },
       ),
     );
+  }
+
+  Future<void> _createOrganization(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE custom_categories (
+      kind TEXT NOT NULL CHECK(kind IN ('income','expense')),
+      name TEXT NOT NULL COLLATE NOCASE,
+      PRIMARY KEY(kind, name)
+    )''');
+    await db.execute('''CREATE TABLE recurring_rules (
+      id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('income','expense')),
+      wallet INTEGER NOT NULL REFERENCES wallets(id), amount INTEGER NOT NULL CHECK(amount > 0),
+      category TEXT NOT NULL, note TEXT NOT NULL, frequency TEXT NOT NULL CHECK(frequency IN ('weekly','monthly')),
+      anchor_year INTEGER NOT NULL, anchor_month INTEGER NOT NULL, anchor_day INTEGER NOT NULL,
+      ordinal INTEGER NOT NULL DEFAULT 0
+    )''');
+    await db.execute('''CREATE TABLE personal_lists (
+      id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('shopping','wishlist')),
+      title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1))
+    )''');
+  }
+
+  Future<List<LedgerRow>> customCategories() async => (await _database).query('custom_categories', orderBy: 'kind, name');
+
+  Future<void> createCategory(EntryKind kind, String name, {String? parent}) async {
+    final label = name.trim();
+    if (kind == EntryKind.transfer || label.isEmpty || label.length > 60 || label.contains('/')) {
+      throw ArgumentError('Invalid category');
+    }
+    final builtIn = kind == EntryKind.income ? incomeCategories : expenseCategories;
+    final db = await _database;
+    final fullName = parent == null ? label : '$parent / $label';
+    if (builtIn.any((item) => item.toLowerCase() == fullName.toLowerCase())) {
+      throw ArgumentError('Existing category');
+    }
+    if (parent != null && (parent.contains('/') || (!builtIn.contains(parent) &&
+        (await db.query('custom_categories', where: 'kind = ? AND name = ?', whereArgs: [kind.name, parent])).isEmpty))) {
+      throw ArgumentError('Invalid parent category');
+    }
+    await db.insert('custom_categories', {'kind': kind.name, 'name': fullName});
+  }
+
+  Future<void> createRecurring({required EntryKind kind, required int wallet, required int amount,
+    required String category, required String note, required DateTime first, required RepeatInterval interval}) async {
+    if (kind == EntryKind.transfer || amount <= 0 || amount > maxMinor || category.isEmpty) {
+      throw ArgumentError('Invalid recurring transaction');
+    }
+    await (await _database).insert('recurring_rules', {'kind': kind.name, 'wallet': wallet, 'amount': amount,
+      'category': category, 'note': note.trim(), 'frequency': interval.name,
+      'anchor_year': first.year, 'anchor_month': first.month, 'anchor_day': first.day});
+  }
+
+  Future<List<LedgerRow>> recurringRules() async => (await _database).query('recurring_rules', orderBy: 'id DESC');
+
+  Future<void> stopRecurring(int id) async {
+    await (await _database).delete('recurring_rules', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> postRecurring(DateTime now) async {
+    await (await _database).transaction((tx) async {
+      for (final rule in await tx.query('recurring_rules')) {
+        final first = DateTime(rule['anchor_year'] as int, rule['anchor_month'] as int, rule['anchor_day'] as int);
+        final interval = RepeatInterval.values.byName(rule['frequency'] as String);
+        final original = rule['ordinal'] as int;
+        var ordinal = original;
+        final batch = tx.batch();
+        while (ordinal < original + 120) {
+          final due = recurringDate(first, interval, ordinal);
+          if (due.isAfter(now)) break;
+          batch.insert('entries', {for (final key in ['kind', 'wallet', 'amount', 'category', 'note']) key: rule[key],
+            'occurred': due.millisecondsSinceEpoch});
+          ordinal++;
+        }
+        if (ordinal != original) {
+          batch.update('recurring_rules', {'ordinal': ordinal}, where: 'id = ?', whereArgs: [rule['id']]);
+          await batch.commit(noResult: true);
+        }
+      }
+    });
+  }
+
+  Future<List<LedgerRow>> listItems(String kind) async => (await _database).query('personal_lists', where: 'kind = ?', whereArgs: [kind], orderBy: 'done, id DESC');
+
+  Future<({List<LedgerRow> categories, List<LedgerRow> days, int income, int expense})> spendingReport(DateTime from, DateTime through) async {
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(through.year, through.month, through.day + 1);
+    if (!end.isAfter(start)) throw ArgumentError('Invalid date range');
+    final bounds = [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch];
+    return (await _database).transaction((tx) async {
+      final groups = await tx.rawQuery('''SELECT kind, category, SUM(amount) AS total FROM entries
+        WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ?
+        GROUP BY kind, category ORDER BY total DESC''', bounds);
+      final days = await tx.rawQuery('''SELECT date(occurred / 1000, 'unixepoch', 'localtime') AS day, SUM(amount) AS total
+        FROM entries WHERE kind = 'expense' AND occurred >= ? AND occurred < ? GROUP BY day ORDER BY day''', bounds);
+      int sum(String kind) => groups.where((row) => row['kind'] == kind).fold(0, (total, row) => total + (row['total'] as int));
+      return (categories: groups.where((row) => row['kind'] == 'expense').toList(), days: days, income: sum('income'), expense: sum('expense'));
+    });
+  }
+
+  Future<void> addListItem(String kind, String title) async {
+    final label = title.trim();
+    if (label.isEmpty || label.length > 100) throw ArgumentError('Invalid item');
+    await (await _database).insert('personal_lists', {'kind': kind, 'title': label});
+  }
+
+  Future<void> markListItem(int id, bool done) async {
+    await (await _database).update('personal_lists', {'done': done ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> removeListItem(int id) async {
+    await (await _database).delete('personal_lists', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> _createSavings(DatabaseExecutor db) async {

@@ -11,11 +11,39 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var updates: MethodChannel? = null
     private var notificationRoute: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         acceptRoute(intent)
+        updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "moneytrack/updates")
+        updates?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "installed" -> {
+                    @Suppress("DEPRECATION")
+                    val code = packageManager.getPackageInfo(packageName, 0).versionCode
+                    result.success(mapOf("code" to code, "abis" to Build.SUPPORTED_ABIS.toList()))
+                }
+                "review" -> {
+                    val tag = call.arguments as? String
+                    if (tag == null || !tag.matches(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9]+"))) {
+                        result.error("release", "Invalid release tag", null)
+                    } else {
+                        val uri = Uri.Builder().scheme("https").authority("github.com")
+                            .appendPath("dinuka03").appendPath("Money-Manager").appendPath("releases")
+                            .appendPath("tag").appendPath(tag).build()
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            result.success(null)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.error("browser", "No browser available", null)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "moneytrack/reminders")
         channel?.setMethodCallHandler { call, result ->
             val reminders = Reminders(this)
@@ -89,6 +117,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        updates?.setMethodCallHandler(null)
+        updates = null
         channel?.setMethodCallHandler(null)
         channel = null
         super.cleanUpFlutterEngine(flutterEngine)

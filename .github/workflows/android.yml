@@ -141,6 +141,8 @@ jobs:
           SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
         run: |
           : "${KEYSTORE_BASE64:?}" "${KS_PASSWORD:?}" "${KEY_ALIAS:?}" "${SIGNER_SHA256:?}"
+          [[ "$GITHUB_REF_NAME" =~ ^signing-test-([1-9][0-9]{0,2})$ ]]
+          base_code="${BASH_REMATCH[1]}"
           expected=$(printf '%s' "$SIGNER_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
           [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
           umask 077
@@ -155,7 +157,11 @@ jobs:
             certificate=$("$sdk/apksigner" verify --print-certs "$apk")
             actual=$(printf '%s\n' "$certificate" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
             test "$actual" = "$expected"
-            "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'
+            offset=1000
+            if [[ "$abi" == arm64-v8a ]]; then offset=2000; fi
+            badging=$("$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/')
+            grep -F "package: name='com.dinuka03.moneytrack' versionCode='$((offset + base_code))'" <<< "$badging"
+            grep -Fx "native-code: '$abi'" <<< "$badging"
           done
       - uses: actions/upload-artifact@v4
         with:
