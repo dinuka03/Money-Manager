@@ -14,7 +14,7 @@ Run `47345243941` passed formatting and static analysis, then exposed an incompa
 
 [Run 47350784529](https://github.com/dinuka03/Money-Manager/actions/runs/47350784529) passed on application commit `9717d5a`. It enforced the lockfile, checked Dart formatting, passed static analysis and all nine Flutter tests, compiled Android build `1.0.0+2`, passed the Android JVM suite with three calendar scheduling cases, verified the APK signature and uploaded the [debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47350784529/artifacts/15850371674). The first preparation run surfaced Dart analysis findings that were fixed before the verified run.
 
-The application ID remains `com.dinuka03.moneytrack` and the database remains at schema version 2. No Android device was connected for notification integration tests. Build 2 is a debug APK for testing. Production signing remains pending.
+The application ID remains `com.dinuka03.moneytrack` and the database remains at schema version 2. A local check confirmed build number 2 and its valid APK Signature Scheme v2 signature. Its Android Debug certificate differs from build 1, which prevents an in-place installation over that APK. No Android device was connected for notification integration tests. Production signing remains pending.
 
 ## Continuation
 
