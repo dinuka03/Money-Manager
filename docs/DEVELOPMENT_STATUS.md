@@ -73,6 +73,20 @@ ARM64 is 262,452 bytes larger than Build 4, with only 8,224 bytes of increase in
 
 Build 6 adds the v5 finance tables and accounting view, debts and repayments, linked refunds, atomic category splits, and one-time and recurring bills. Bills use explicit payment recording and the existing Android alarm scheduler for due-date reminders. Spending reports use the shared accounting view and support wallet filters, local insights and PDF or XLSX export through the Android document picker. The first cloud preparation run identified a refund amount type error and lint findings, corrected in the formatted source.
 
+[Run 47369441925](https://github.com/dinuka03/Money-Manager/actions/runs/47369441925) verified app commit `9148b23`. Formatting, static analysis, 27 Flutter tests, five Android JVM tests, launcher resource verification, debug signing and both optimized APK builds passed. The five JVM cases include four reminder scheduler tests and one workbook encoding test. Four Build 6 dashboard PNGs matched the Build 5 PNGs byte-for-byte.
+
+The APKs were downloaded and checked against their artifact digests. All identify as `com.dinuka03.moneytrack`. The debug certificate SHA-256 is `7f89f7eeee9aaeaaad2dc011e3a547d4d0f854c5a2b1f0ac4fd68bf607970e5d`. The optimized release APKs remain unsigned.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Universal debug | 6 | 146,429,263 | 146.43 |
+| Optimized ARM64 | 2006 | 9,009,336 | 9.01 |
+| Optimized ARM32 | 1006 | 8,539,358 | 8.54 |
+
+ARM64 grew 48,244 bytes and ARM32 grew 55,604 bytes compared with Build 5. Installed size was not measured. ADB found no connected device, so live reminders, file picker and PDF opening, installation and upgrade checks remain pending.
+
+[Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47369441925/artifacts/15859109310) · [Optimized unsigned APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47369441925/artifacts/15859671054)
+
 ## Continuation
 
 The protected signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md). After provisioning, review the verified Build 5 workflow and approve a `signing-test-5` run. Confirm both certificate fingerprints, package identity and version codes before using the signed artifacts for device tests.
