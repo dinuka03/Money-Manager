@@ -52,17 +52,21 @@ extension LedgerBackup on Ledger {
     Map<String, Object?> data, {
     required String preferences,
   }) async {
-    final legacy = data.length == _legacyBackupTables.length &&
+    final legacy =
+        data.length == _legacyBackupTables.length &&
         _legacyBackupTables.every(data.containsKey);
     if (!legacy &&
-        (data.length != _backupTables.length || !_backupTables.every(data.containsKey))) {
+        (data.length != _backupTables.length ||
+            !_backupTables.every(data.containsKey))) {
       throw const FormatException('Backup tables do not match');
     }
     await (await _database).transaction((tx) async {
       final tables = <String, List<LedgerRow>>{};
       var total = 0;
       for (final table in _backupTables) {
-        final source = legacy && _extensionTables.contains(table) ? const [] : data[table];
+        final source = legacy && _extensionTables.contains(table)
+            ? const []
+            : data[table];
         if (source is! List) {
           throw const FormatException('Invalid backup table');
         }

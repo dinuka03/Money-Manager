@@ -159,11 +159,14 @@ class Ledger {
     )''');
   }
 
-  Future<List<LedgerRow>> customCategories({bool includeArchived = false}) async =>
-      (await _database).rawQuery('''
+  Future<List<LedgerRow>> customCategories({
+    bool includeArchived = false,
+  }) async => (await _database).rawQuery(
+    '''
       SELECT c.*, CASE WHEN a.name IS NULL THEN 0 ELSE 1 END AS archived
       FROM custom_categories c LEFT JOIN archived_categories a USING(kind, name)
-      ${includeArchived ? '' : 'WHERE a.name IS NULL'} ORDER BY c.kind, c.name''');
+      ${includeArchived ? '' : 'WHERE a.name IS NULL'} ORDER BY c.kind, c.name''',
+  );
 
   Future<void> createCategory(
     EntryKind kind,
@@ -190,7 +193,8 @@ class Ledger {
             (!builtIn.contains(parent) &&
                 (await db.query(
                   'custom_categories',
-                  where: 'kind = ? AND name = ? AND NOT EXISTS (SELECT 1 FROM archived_categories WHERE kind = ? AND name = ?)',
+                  where:
+                      'kind = ? AND name = ? AND NOT EXISTS (SELECT 1 FROM archived_categories WHERE kind = ? AND name = ?)',
                   whereArgs: [kind.name, parent, kind.name, parent],
                 )).isEmpty))) {
       throw ArgumentError('Invalid parent category');
@@ -383,20 +387,28 @@ class Ledger {
   ''');
 
   Future<List<LedgerRow>> savingsHistory(int goal) async =>
-      (await _database).query('savings_movements', where: 'goal = ?', whereArgs: [goal],
-        orderBy: 'occurred DESC, id DESC', limit: 30);
+      (await _database).query(
+        'savings_movements',
+        where: 'goal = ?',
+        whereArgs: [goal],
+        orderBy: 'occurred DESC, id DESC',
+        limit: 30,
+      );
 
   Future<List<LedgerRow>> savingsMonthly(DateTime now) async =>
-      (await _database).rawQuery('''
+      (await _database).rawQuery(
+        '''
       SELECT strftime('%Y-%m', occurred / 1000, 'unixepoch', 'localtime') AS month,
         SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS contributed,
         SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS withdrawn,
         SUM(amount) AS net
       FROM savings_movements WHERE occurred >= ? AND occurred <= ?
-      GROUP BY month ORDER BY month DESC''', [
-        DateTime(now.year, now.month - 5).millisecondsSinceEpoch,
-        now.millisecondsSinceEpoch,
-      ]);
+      GROUP BY month ORDER BY month DESC''',
+        [
+          DateTime(now.year, now.month - 5).millisecondsSinceEpoch,
+          now.millisecondsSinceEpoch,
+        ],
+      );
 
   Future<void> moveSavings(int goal, int amount) async {
     if (amount == 0 || amount.abs() > maxMinor) {
@@ -634,7 +646,11 @@ class Ledger {
     );
   }
 
-  Future<List<LedgerRow>> mealTotals(DateTime now, {bool allFood = false, int? wallet}) async {
+  Future<List<LedgerRow>> mealTotals(
+    DateTime now, {
+    bool allFood = false,
+    int? wallet,
+  }) async {
     final week = budgetWindow(BudgetPeriod.weekly, now);
     final month = budgetWindow(BudgetPeriod.monthly, now);
     final first = week.start.isBefore(month.start) ? week.start : month.start;

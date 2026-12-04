@@ -252,6 +252,12 @@ class _DashboardState extends ConsumerState<Dashboard>
       if (route == null || !mounted) return;
       final data = await ref.read(snapshotProvider.future);
       if (!mounted) return;
+      if (route == 'food-report') {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => MealReport(wallets: data.wallets)),
+        );
+        return;
+      }
       if (route == 'bills') {
         await Navigator.of(context).push<void>(
           MaterialPageRoute(

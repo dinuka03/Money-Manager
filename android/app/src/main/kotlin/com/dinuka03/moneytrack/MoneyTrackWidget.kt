@@ -20,6 +20,7 @@ class MoneyTrackWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.widget_title, moneyTrackRoute(context, "open"))
             setOnClickPendingIntent(R.id.widget_income, moneyTrackRoute(context, "income"))
             setOnClickPendingIntent(R.id.widget_expense, moneyTrackRoute(context, "expense"))
+            setOnClickPendingIntent(R.id.widget_food, moneyTrackRoute(context, "food-report"))
         }
         manager.updateAppWidget(ids, layout)
     }

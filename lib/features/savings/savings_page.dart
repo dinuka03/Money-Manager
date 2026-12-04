@@ -11,7 +11,11 @@ final _goals = FutureProvider.autoDispose(
 class SavingsPage extends ConsumerWidget {
   const SavingsPage({super.key});
 
-  Future<void> _report(BuildContext context, WidgetRef ref, {LedgerRow? goal}) async {
+  Future<void> _report(
+    BuildContext context,
+    WidgetRef ref, {
+    LedgerRow? goal,
+  }) async {
     final ledger = ref.read(ledgerProvider);
     try {
       final rows = goal == null
@@ -22,7 +26,9 @@ class SavingsPage extends ConsumerWidget {
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: Text(goal == null ? 'Savings by month' : goal['title'] as String),
+          title: Text(
+            goal == null ? 'Savings by month' : goal['title'] as String,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -30,17 +36,32 @@ class SavingsPage extends ConsumerWidget {
               for (final row in rows)
                 if (goal == null)
                   ListTile(
-                    title: Text('${row['month']} · ${lkr(row['net'] as int)} net'),
-                    subtitle: Text('${lkr(row['contributed'] as int)} contributed\n${lkr(row['withdrawn'] as int)} withdrawn'),
+                    title: Text(
+                      '${row['month']} · ${lkr(row['net'] as int)} net',
+                    ),
+                    subtitle: Text(
+                      '${lkr(row['contributed'] as int)} contributed\n${lkr(row['withdrawn'] as int)} withdrawn',
+                    ),
                   )
                 else
                   ListTile(
                     title: Text(lkr(row['amount'] as int)),
-                    subtitle: Text(financialDay(DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int))),
+                    subtitle: Text(
+                      financialDay(
+                        DateTime.fromMillisecondsSinceEpoch(
+                          row['occurred'] as int,
+                        ),
+                      ),
+                    ),
                   ),
             ],
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
         ),
       );
     } catch (_) {

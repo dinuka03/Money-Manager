@@ -1,0 +1,88 @@
+name: Prepare owner-verified release draft
+on:
+  workflow_dispatch:
+    inputs:
+      signing_run:
+        description: Successful Android owner-signing workflow run ID
+        required: true
+        type: string
+      release_tag:
+        description: Release tag in vMajor.Minor.Patch+Code format
+        required: true
+        type: string
+      device_verified:
+        description: Physical-device and same-certificate upgrade checklist passed
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/develop' && inputs.device_verified
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_RUN: ${{ inputs.signing_run }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17.0.18+8'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verify signed source, artifacts and certificate
+        shell: bash
+        run: |
+          [[ "$SIGNING_RUN" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)\+([1-9][0-9]{0,2})$ ]]
+          version="${BASH_REMATCH[1]}"
+          base="${BASH_REMATCH[2]}"
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$SIGNING_RUN"
+          run=$(gh api "$endpoint")
+          sha=$(jq -er --arg branch "signing-test-$base" '
+            select(.path == ".github/workflows/android.yml" and .event == "push"
+              and .conclusion == "success" and .head_branch == $branch)
+            | .head_sha' <<< "$run")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/signing-test-$base" --jq .object.sha)" = "$sha"
+          gh run download "$SIGNING_RUN" -R "$GITHUB_REPOSITORY" -n MoneyTrack-owner-signed-test -D signed
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          test -f signed/SHA256SUMS
+          (cd signed && sha256sum -c SHA256SUMS)
+          prior=''
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="signed/MoneyTrack-$abi.apk"
+            signer=$("$sdk/apksigner" verify --print-certs "$apk" |
+              awk -F ': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}')
+            [[ "$signer" =~ ^[0-9a-f]{64}$ ]]
+            if [[ -n "$prior" ]]; then test "$signer" = "$prior"; fi
+            prior="$signer"
+            offset=1000
+            if [[ "$abi" == arm64-v8a ]]; then offset=2000; fi
+            badging=$("$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/')
+            grep -F "package: name='com.dinuka03.moneytrack' versionCode='$((offset + base))' versionName='$version'" <<< "$badging"
+            grep -Ex "native-code: '$abi'[[:space:]]*" <<< "$badging"
+          done
+          printf 'VERIFIED_RELEASE_SHA=%s\n' "$sha" >> "$GITHUB_ENV"
+      - name: Create draft for manual release review
+        shell: bash
+        run: |
+          gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+            --draft --target "$VERIFIED_RELEASE_SHA" --title "MoneyTrack $RELEASE_TAG" \
+            --notes "Owner-signed APKs from verification run $SIGNING_RUN. Review device and upgrade evidence before publishing." \
+            signed/MoneyTrack-arm64-v8a.apk signed/MoneyTrack-armeabi-v7a.apk signed/SHA256SUMS

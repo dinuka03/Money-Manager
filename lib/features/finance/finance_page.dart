@@ -179,11 +179,15 @@ class FinancePage extends ConsumerWidget {
             for (final item in history)
               ListTile(
                 title: Text(lkr(item['amount'] as int)),
-                subtitle: Text('${item['component']} · ${_recordDay(item)}${item['reversed_at'] == null ? '' : ' · Reversed'}'),
-                trailing: item['reversed_at'] != null ? null : TextButton(
-                  onPressed: () => Navigator.pop(context, item),
-                  child: const Text('Reverse'),
+                subtitle: Text(
+                  '${item['component']} · ${_recordDay(item)}${item['reversed_at'] == null ? '' : ' · Reversed'}',
                 ),
+                trailing: item['reversed_at'] != null
+                    ? null
+                    : TextButton(
+                        onPressed: () => Navigator.pop(context, item),
+                        child: const Text('Reverse'),
+                      ),
               ),
           ],
         ),
@@ -197,9 +201,14 @@ class FinancePage extends ConsumerWidget {
     );
     if (selected == null || !context.mounted) return;
     if (!await _confirmReversal(context) || !context.mounted) return;
-    await _mutate(context, ref, (store) => store.reverseFinancialRecord(
-      selected['component'] as String, selected['id'] as int,
-    ));
+    await _mutate(
+      context,
+      ref,
+      (store) => store.reverseFinancialRecord(
+        selected['component'] as String,
+        selected['id'] as int,
+      ),
+    );
   }
 
   @override
@@ -329,7 +338,6 @@ class _FinanceForm extends StatefulWidget {
 class _SplitLine {
   String? category;
   int amount = 0;
-  int interest = 0;
 }
 
 class _FinanceFormState extends State<_FinanceForm> {
@@ -337,6 +345,7 @@ class _FinanceFormState extends State<_FinanceForm> {
   late int wallet = widget.wallets.first['id'] as int;
   String title = '';
   int amount = 0;
+  int interest = 0;
   DebtDirection direction = DebtDirection.borrowed;
   String? category;
   DateTime due = DateTime.now();
@@ -416,7 +425,9 @@ class _FinanceFormState extends State<_FinanceForm> {
             ),
             if (isDebt)
               _amountField(
-                widget.debt == null ? 'Agreed total interest (Rs., optional)' : 'Interest paid (Rs., optional)',
+                widget.debt == null
+                    ? 'Agreed total interest (Rs., optional)'
+                    : 'Interest paid (Rs., optional)',
                 (value) => interest = value,
                 optional: true,
               ),
@@ -547,31 +558,48 @@ class _FinanceFormState extends State<_FinanceForm> {
       );
 }
 
-Widget _amountField(String label, ValueChanged<int> save, {bool optional = false}) => TextFormField(
+Widget _amountField(
+  String label,
+  ValueChanged<int> save, {
+  bool optional = false,
+}) => TextFormField(
   decoration: InputDecoration(labelText: label),
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
   validator: (value) {
     final text = value?.trim() ?? '';
     if (optional && text.isEmpty) return null;
     final amount = parseMinor(text);
-    return amount == null || (!optional && amount == 0) ? 'Enter a valid amount' : null;
+    return amount == null || (!optional && amount == 0)
+        ? 'Enter a valid amount'
+        : null;
   },
   onSaved: (value) => save(parseMinor(value ?? '') ?? 0),
 );
 
-String _recordDay(LedgerRow row) => financialDay(DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int));
+String _recordDay(LedgerRow row) =>
+    financialDay(DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int));
 
-Future<bool> _confirmReversal(BuildContext context) async => await showDialog<bool>(
-  context: context,
-  builder: (context) => AlertDialog(
-    title: const Text('Reverse this record?'),
-    content: const Text('This corrects its effect on the balance and reports. The original record stays in history.'),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-      FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reverse')),
-    ],
-  ),
-) ?? false;
+Future<bool> _confirmReversal(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reverse this record?'),
+        content: const Text(
+          'This corrects its effect on the balance and reports. The original record stays in history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reverse'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 final _refunds = FutureProvider.autoDispose.family<List<LedgerRow>, int>(
   (ref, id) => ref.watch(ledgerProvider).refundHistory(id),
@@ -599,13 +627,19 @@ class RefundPage extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save. Check the available amount.')),
+          const SnackBar(
+            content: Text('Could not save. Check the available amount.'),
+          ),
         );
       }
     }
   }
 
-  Future<void> _editShare(BuildContext context, WidgetRef ref, {LedgerRow? share}) async {
+  Future<void> _editShare(
+    BuildContext context,
+    WidgetRef ref, {
+    LedgerRow? share,
+  }) async {
     final wallets = (await ref.read(snapshotProvider.future)).wallets;
     if (!context.mounted || wallets.isEmpty) return;
     final form = GlobalKey<FormState>();
@@ -626,17 +660,23 @@ class RefundPage extends ConsumerWidget {
                 TextFormField(
                   decoration: const InputDecoration(labelText: 'Person'),
                   maxLength: 80,
-                  validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ? 'Enter a name' : null,
                   onSaved: (value) => person = value!,
                 )
               else
                 DropdownButtonFormField<int>(
                   initialValue: wallet,
-                  decoration: const InputDecoration(labelText: 'Receiving wallet'),
+                  decoration: const InputDecoration(
+                    labelText: 'Receiving wallet',
+                  ),
                   isExpanded: true,
                   items: [
                     for (final row in wallets)
-                      DropdownMenuItem(value: row['id'] as int, child: Text(row['name'] as String)),
+                      DropdownMenuItem(
+                        value: row['id'] as int,
+                        child: Text(row['name'] as String),
+                      ),
                   ],
                   onChanged: (value) => wallet = value!,
                 ),
@@ -645,7 +685,10 @@ class RefundPage extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (!form.currentState!.validate()) return;
@@ -658,13 +701,28 @@ class RefundPage extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await _change(context, ref, (ledger) => share == null
-      ? ledger.addExpenseShare(expense['id'] as int, person, amount)
-      : ledger.settleExpenseShare(share['id'] as int, wallet, amount, DateTime.now()));
+    await _change(
+      context,
+      ref,
+      (ledger) => share == null
+          ? ledger.addExpenseShare(expense['id'] as int, person, amount)
+          : ledger.settleExpenseShare(
+              share['id'] as int,
+              wallet,
+              amount,
+              DateTime.now(),
+            ),
+    );
   }
 
-  Future<void> _settlements(BuildContext context, WidgetRef ref, LedgerRow share) async {
-    final history = await ref.read(ledgerProvider).shareReceipts(share['id'] as int);
+  Future<void> _settlements(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerRow share,
+  ) async {
+    final history = await ref
+        .read(ledgerProvider)
+        .shareReceipts(share['id'] as int);
     if (!context.mounted) return;
     final selected = await showDialog<LedgerRow>(
       context: context,
@@ -678,20 +736,34 @@ class RefundPage extends ConsumerWidget {
             for (final row in history)
               ListTile(
                 title: Text(lkr(row['amount'] as int)),
-                subtitle: Text('${_recordDay(row)}${row['reversed_at'] == null ? '' : ' · Reversed'}'),
-                trailing: row['reversed_at'] != null ? null : TextButton(
-                  onPressed: () => Navigator.pop(context, row),
-                  child: const Text('Reverse'),
+                subtitle: Text(
+                  '${_recordDay(row)}${row['reversed_at'] == null ? '' : ' · Reversed'}',
                 ),
+                trailing: row['reversed_at'] != null
+                    ? null
+                    : TextButton(
+                        onPressed: () => Navigator.pop(context, row),
+                        child: const Text('Reverse'),
+                      ),
               ),
           ],
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
     if (selected == null || !context.mounted) return;
     if (!await _confirmReversal(context) || !context.mounted) return;
-    await _change(context, ref, (ledger) => ledger.reverseFinancialRecord('settlement', selected['id'] as int));
+    await _change(
+      context,
+      ref,
+      (ledger) =>
+          ledger.reverseFinancialRecord('settlement', selected['id'] as int),
+    );
   }
 
   Future<void> _refund(
@@ -767,12 +839,15 @@ class RefundPage extends ConsumerWidget {
               ),
             ),
             data: (items) {
-              final refunded = items.where((row) => row['reversed_at'] == null)
+              final refunded = items
+                  .where((row) => row['reversed_at'] == null)
                   .fold<int>(0, (sum, row) => sum + (row['amount'] as int));
               final allocated = (shares.valueOrNull ?? []).fold<int>(
-                0, (sum, row) => sum + (row['amount'] as int),
+                0,
+                (sum, row) => sum + (row['amount'] as int),
               );
-              final remaining = (expense['amount'] as int) - refunded - allocated;
+              final remaining =
+                  (expense['amount'] as int) - refunded - allocated;
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -801,28 +876,51 @@ class RefundPage extends ConsumerWidget {
                   for (final row in items)
                     ListTile(
                       title: Text(lkr(row['amount'] as int)),
-                      subtitle: Text('${_recordDay(row)}${row['reversed_at'] == null ? '' : ' · Reversed'}'),
-                      trailing: row['reversed_at'] != null ? null : TextButton(
-                        onPressed: () async {
-                          if (!await _confirmReversal(context) || !context.mounted) return;
-                          await _change(context, ref, (ledger) => ledger.reverseFinancialRecord('refund', row['id'] as int));
-                        },
-                        child: const Text('Reverse'),
+                      subtitle: Text(
+                        '${_recordDay(row)}${row['reversed_at'] == null ? '' : ' · Reversed'}',
                       ),
+                      trailing: row['reversed_at'] != null
+                          ? null
+                          : TextButton(
+                              onPressed: () async {
+                                if (!await _confirmReversal(context) ||
+                                    !context.mounted) {
+                                  return;
+                                }
+                                await _change(
+                                  context,
+                                  ref,
+                                  (ledger) => ledger.reverseFinancialRecord(
+                                    'refund',
+                                    row['id'] as int,
+                                  ),
+                                );
+                              },
+                              child: const Text('Reverse'),
+                            ),
                     ),
                   const Divider(),
-                  Text('Shared expense', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Shared expense',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   OutlinedButton(
-                    onPressed: remaining <= 0 || !shares.hasValue ? null : () => _editShare(context, ref),
+                    onPressed: remaining <= 0 || !shares.hasValue
+                        ? null
+                        : () => _editShare(context, ref),
                     child: const Text('Add person’s share'),
                   ),
                   for (final row in shares.valueOrNull ?? <LedgerRow>[])
                     ListTile(
                       title: Text(row['person'] as String),
-                      subtitle: Text('${lkr(row['received'] as int)} of ${lkr(row['amount'] as int)} settled'),
+                      subtitle: Text(
+                        '${lkr(row['received'] as int)} of ${lkr(row['amount'] as int)} settled',
+                      ),
                       onTap: () => _settlements(context, ref, row),
                       trailing: TextButton(
-                        onPressed: row['received'] == row['amount'] ? null : () => _editShare(context, ref, share: row),
+                        onPressed: row['received'] == row['amount']
+                            ? null
+                            : () => _editShare(context, ref, share: row),
                         child: const Text('Settle'),
                       ),
                     ),

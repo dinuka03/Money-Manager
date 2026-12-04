@@ -124,6 +124,27 @@ void main() {
     },
   );
 
+  test('Build 7 backup format restores wallet rows and receipt photos', () async {
+    final row = await populate(ledger);
+    final id = row['id'] as int;
+    await ledger.saveReceipt(id, receipt);
+    final legacy = await ledger.backupRows();
+    for (final table in [
+      'financial_reversals',
+      'shared_expense_receipts',
+      'shared_expense_shares',
+      'debt_interest_payments',
+      'debt_interest_terms',
+      'archived_categories',
+    ]) {
+      legacy.remove(table);
+    }
+    await ledger.delete(row);
+    await ledger.restoreRows(legacy, preferences: '{}');
+    expect(await ledger.history(), [row]);
+    expect(await ledger.receipt(id), receipt);
+  });
+
   test('settings and PIN input validation reject malformed values', () {
     expect(validPin('012345'), isTrue);
     expect(validPin('12345'), isFalse);

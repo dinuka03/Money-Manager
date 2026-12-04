@@ -180,6 +180,7 @@ jobs:
             grep -F "package: name='com.dinuka03.moneytrack' versionCode='$((offset + base_code))'" <<< "$badging"
             grep -Ex "native-code: '$abi'[[:space:]]*" <<< "$badging"
           done
+          (cd signed && sha256sum MoneyTrack-arm64-v8a.apk MoneyTrack-armeabi-v7a.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: MoneyTrack-owner-signed-test

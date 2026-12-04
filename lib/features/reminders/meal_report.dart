@@ -6,7 +6,9 @@ import '../ledger/ledger.dart';
 import '../ledger/money.dart';
 
 final _mealTotals = FutureProvider.autoDispose.family<List<LedgerRow>, int?>(
-  (ref, wallet) => ref.watch(ledgerProvider).mealTotals(DateTime.now(), allFood: true, wallet: wallet),
+  (ref, wallet) => ref
+      .watch(ledgerProvider)
+      .mealTotals(DateTime.now(), allFood: true, wallet: wallet),
 );
 
 class MealReport extends ConsumerStatefulWidget {
@@ -36,7 +38,10 @@ class _MealReportState extends ConsumerState<MealReport> {
           ),
           data: (rows) {
             final totals = {for (final row in rows) row['category']: row};
-            final categories = {...trackedMeals, for (final row in rows) row['category'] as String};
+            final categories = {
+              ...trackedMeals,
+              for (final row in rows) row['category'] as String,
+            };
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -47,13 +52,23 @@ class _MealReportState extends ConsumerState<MealReport> {
                   items: [
                     const DropdownMenuItem(child: Text('All wallets')),
                     for (final row in widget.wallets)
-                      DropdownMenuItem(value: row['id'] as int, child: Text(row['name'] as String)),
+                      DropdownMenuItem(
+                        value: row['id'] as int,
+                        child: Text(row['name'] as String),
+                      ),
                   ],
                   onChanged: (value) => setState(() => wallet = value),
                 ),
                 ListTile(
                   title: const Text('Total food spending this month'),
-                  subtitle: Text(lkr(rows.fold<int>(0, (sum, row) => sum + (row['month'] as int)))),
+                  subtitle: Text(
+                    lkr(
+                      rows.fold<int>(
+                        0,
+                        (sum, row) => sum + (row['month'] as int),
+                      ),
+                    ),
+                  ),
                 ),
                 for (final category in categories)
                   Card(

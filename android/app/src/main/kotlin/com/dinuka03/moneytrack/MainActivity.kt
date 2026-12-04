@@ -12,6 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var updates: MethodChannel? = null
+    private var verifiedUpdate: VerifiedUpdate? = null
     private var reportExport: ReportExport? = null
     private var protection: AppProtection? = null
     private var securityFiles: SecurityFiles? = null
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         protection = AppProtection(this, flutterEngine.dartExecutor.binaryMessenger)
+        verifiedUpdate = VerifiedUpdate(this) { protection?.authorized() == true }
         securityFiles = SecurityFiles(this, flutterEngine.dartExecutor.binaryMessenger) { protection?.authorized() == true }
         reportExport = ReportExport(this, flutterEngine.dartExecutor.binaryMessenger)
         acceptRoute(intent)
@@ -31,6 +33,19 @@ class MainActivity : FlutterActivity() {
                     val code = packageManager.getPackageInfo(packageName, 0).versionCode
                     result.success(mapOf("code" to code, "abis" to Build.SUPPORTED_ABIS.toList()))
                 }
+                "installAllowed" -> result.success(verifiedUpdate?.allowed() == true)
+                "installSettings" -> {
+                    try {
+                        verifiedUpdate?.settings()
+                        result.success(null)
+                    } catch (_: Exception) {
+                        result.error("update", "Could not open Android installation settings.", null)
+                    }
+                }
+                "verifyApk" -> verifiedUpdate?.pick(call, result)
+                    ?: result.error("update", "Update verification unavailable.", null)
+                "launchInstaller" -> verifiedUpdate?.launch(result)
+                    ?: result.error("update", "Update installation unavailable.", null)
                 "review" -> {
                     val tag = call.arguments as? String
                     if (tag == null || !tag.matches(Regex("v[0-9]+\\.[0-9]+\\.[0-9]+\\+[0-9]+"))) {
@@ -125,7 +140,7 @@ class MainActivity : FlutterActivity() {
     private fun acceptRoute(intent: Intent?) {
         val route = intent?.getStringExtra("moneytrackRoute") ?: return
         intent.removeExtra("moneytrackRoute")
-        notificationRoute = route.takeIf { it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills") }
+        notificationRoute = route.takeIf { it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills", "food-report") }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -137,6 +152,7 @@ class MainActivity : FlutterActivity() {
         reportExport = null
         updates?.setMethodCallHandler(null)
         updates = null
+        verifiedUpdate = null
         channel?.setMethodCallHandler(null)
         channel = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -147,5 +163,6 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         reportExport?.finish(requestCode, resultCode, data)
         securityFiles?.finish(requestCode, resultCode, data)
+        verifiedUpdate?.finish(requestCode, resultCode, data)
     }
 }

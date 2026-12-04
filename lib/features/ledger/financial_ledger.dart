@@ -85,9 +85,12 @@ extension FinancialLedger on Ledger {
   }
 
   Future<List<LedgerRow>> refundHistory(int original) async =>
-      (await _database).rawQuery('''SELECT r.*, x.reversed_at FROM refunds r
+      (await _database).rawQuery(
+        '''SELECT r.*, x.reversed_at FROM refunds r
       LEFT JOIN financial_reversals x ON x.kind = 'refund' AND x.record = r.id
-      WHERE r.original = ? ORDER BY r.occurred DESC, r.id DESC''', [original]);
+      WHERE r.original = ? ORDER BY r.occurred DESC, r.id DESC''',
+        [original],
+      );
 
   Future<void> createDebt({
     required String title,
@@ -98,7 +101,9 @@ extension FinancialLedger on Ledger {
     int interest = 0,
   }) async {
     _requireAmount(principal);
-    if (interest < 0 || interest > maxMinor || principal + interest > maxMinor) {
+    if (interest < 0 ||
+        interest > maxMinor ||
+        principal + interest > maxMinor) {
       throw ArgumentError('Invalid interest');
     }
     await (await _database).transaction((tx) async {
@@ -110,7 +115,10 @@ extension FinancialLedger on Ledger {
         'occurred': date.millisecondsSinceEpoch,
       });
       if (interest != 0) {
-        await tx.insert('debt_interest_terms', {'debt': id, 'amount': interest});
+        await tx.insert('debt_interest_terms', {
+          'debt': id,
+          'amount': interest,
+        });
       }
     });
   }
@@ -121,12 +129,15 @@ extension FinancialLedger on Ledger {
       ORDER BY outstanding = 0, id DESC''');
 
   Future<List<LedgerRow>> debtRepayments(int debt) async =>
-      (await _database).rawQuery('''
+      (await _database).rawQuery(
+        '''
       SELECT r.*, 'principal' AS component, x.reversed_at FROM debt_repayments r
       LEFT JOIN financial_reversals x ON x.kind = 'principal' AND x.record = r.id WHERE r.debt = ?
       UNION ALL SELECT r.*, 'interest' AS component, x.reversed_at FROM debt_interest_payments r
       LEFT JOIN financial_reversals x ON x.kind = 'interest' AND x.record = r.id WHERE r.debt = ?
-      ORDER BY occurred DESC, id DESC''', [debt, debt]);
+      ORDER BY occurred DESC, id DESC''',
+        [debt, debt],
+      );
 
   Future<void> repayDebt(
     int debt,
@@ -138,7 +149,9 @@ extension FinancialLedger on Ledger {
     if (amount < 0 || interest < 0) throw ArgumentError('Invalid repayment');
     _requireAmount(amount + interest);
     await (await _database).transaction((tx) async {
-      final matches = await tx.rawQuery('$_debtBalances WHERE d.id = ?', [debt]);
+      final matches = await tx.rawQuery('$_debtBalances WHERE d.id = ?', [
+        debt,
+      ]);
       final row = matches.singleOrNull;
       final time = date.millisecondsSinceEpoch;
       if (row == null ||
@@ -157,7 +170,10 @@ extension FinancialLedger on Ledger {
       };
       if (amount != 0) await tx.insert('debt_repayments', payment);
       if (interest != 0) {
-        await tx.insert('debt_interest_payments', {...payment, 'amount': interest});
+        await tx.insert('debt_interest_payments', {
+          ...payment,
+          'amount': interest,
+        });
       }
     });
   }
@@ -280,7 +296,8 @@ extension FinancialLedger on Ledger {
   }
 }
 
-final _debtBalances = '''SELECT d.*,
+final _debtBalances =
+    '''SELECT d.*,
   d.principal - COALESCE((SELECT SUM(r.amount) FROM debt_repayments r
     WHERE r.debt = d.id AND ${_activeFinance('principal', 'r')}), 0) AS principal_due,
   COALESCE(t.amount, 0) - COALESCE((SELECT SUM(r.amount) FROM debt_interest_payments r

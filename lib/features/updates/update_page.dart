@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 const _channel = MethodChannel('moneytrack/updates');
 const _abis = {'armeabi-v7a': 1000, 'arm64-v8a': 2000};
 
-({String tag, String asset, int code})? selectRelease(
+typedef AvailableUpdate = ({String tag, String asset, int code, String? digest});
+
+AvailableUpdate? selectRelease(
   Map<String, Object?> release,
   int installed,
   List<String> supported,
@@ -30,10 +32,13 @@ const _abis = {'armeabi-v7a': 1000, 'arm64-v8a': 2000};
       continue;
     }
     final asset = 'MoneyTrack-$abi.apk';
-    if (available.any(
-      (item) => item['name'] == asset && item['state'] == 'uploaded',
-    )) {
-      return (tag: tag, asset: asset, code: base + offset);
+    for (final item in available) {
+      if (item['name'] != asset || item['state'] != 'uploaded') continue;
+      final value = item['digest'];
+      final digest = value is String
+          ? RegExp(r'^sha256:([a-f0-9]{64})$').firstMatch(value)?[1]
+          : null;
+      return (tag: tag, asset: asset, code: base + offset, digest: digest);
     }
   }
   return null;
@@ -49,12 +54,14 @@ class UpdatePage extends StatefulWidget {
 class _UpdatePageState extends State<UpdatePage> {
   bool loading = false;
   String message = 'Check GitHub for a newer MoneyTrack release.';
-  ({String tag, String asset, int code})? update;
+  AvailableUpdate? update;
+  bool verified = false;
 
   Future<void> check() async {
     setState(() {
       loading = true;
       update = null;
+      verified = false;
     });
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
@@ -86,10 +93,7 @@ class _UpdatePageState extends State<UpdatePage> {
       if (response.statusCode != HttpStatus.ok) {
         throw const FormatException('Could not read GitHub releases');
       }
-      final body = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 12));
+      final body = await _releaseBody(response).timeout(const Duration(seconds: 12));
       final match = selectRelease(
         jsonDecode(body) as Map<String, Object?>,
         installed['code'] as int,
@@ -105,6 +109,67 @@ class _UpdatePageState extends State<UpdatePage> {
       if (mounted) message = 'Could not check for updates. Try again later.';
     } finally {
       client.close(force: true);
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<String> _releaseBody(HttpClientResponse response) async {
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > 1024 * 1024) {
+        throw const FormatException('Release metadata is too large');
+      }
+      bytes.addAll(chunk);
+    }
+    return utf8.decode(bytes);
+  }
+
+  Future<void> verify(AvailableUpdate release) async {
+    if (release.digest == null) return;
+    setState(() { loading = true; verified = false; });
+    try {
+      if (await _channel.invokeMethod<bool>('installAllowed') != true) {
+        if (!mounted) return;
+        final open = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Android installation permission'),
+            content: const Text('Allow MoneyTrack to open the Android installer for a verified update.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open settings')),
+            ],
+          ),
+        );
+        if (open == true) await _channel.invokeMethod<void>('installSettings');
+        return;
+      }
+      final accepted = await _channel.invokeMethod<bool>('verifyApk', {
+        'code': release.code,
+        'digest': release.digest,
+      });
+      if (mounted && accepted == true) {
+        verified = true;
+        message = 'APK verified. Open Android installer to approve the update.';
+      }
+    } on PlatformException catch (error) {
+      if (mounted) message = error.message ?? 'Could not verify this APK.';
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> install() async {
+    setState(() => loading = true);
+    try {
+      await _channel.invokeMethod<void>('launchInstaller');
+      if (mounted) {
+        verified = false;
+        message = 'Android installer opened. Confirm there to apply the update.';
+      }
+    } on PlatformException catch (error) {
+      if (mounted) message = error.message ?? 'Could not open the Android installer.';
+    } finally {
       if (mounted) setState(() => loading = false);
     }
   }
@@ -134,11 +199,22 @@ class _UpdatePageState extends State<UpdatePage> {
           onPressed: loading ? null : check,
           child: const Text('Check for updates'),
         ),
-        if (update case final release?)
+        if (update case final release?) ...[
           OutlinedButton(
-            onPressed: () => review(release.tag),
+            onPressed: loading ? null : () => review(release.tag),
             child: const Text('Review GitHub release'),
           ),
+          if (release.digest != null)
+            OutlinedButton(
+              onPressed: loading ? null : () => verify(release),
+              child: const Text('Verify downloaded APK'),
+            ),
+          if (verified)
+            FilledButton(
+              onPressed: loading ? null : install,
+              child: const Text('Open Android installer'),
+            ),
+        ],
       ],
     ),
   );

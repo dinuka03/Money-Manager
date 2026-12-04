@@ -10,7 +10,9 @@ final _items = FutureProvider.autoDispose
     .family<List<LedgerRow>, OrganizationSection>((ref, section) {
       final ledger = ref.watch(ledgerProvider);
       return switch (section) {
-        OrganizationSection.categories => ledger.customCategories(includeArchived: true),
+        OrganizationSection.categories => ledger.customCategories(
+          includeArchived: true,
+        ),
         OrganizationSection.recurring => ledger.recurringRules(),
         _ => ledger.listItems(section.name),
       };
@@ -100,11 +102,20 @@ class OrganizationPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _editCategory(BuildContext context, WidgetRef ref, LedgerRow row, String action) async {
+  Future<void> _editCategory(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerRow row,
+    String action,
+  ) async {
     final kind = EntryKind.values.byName(row['kind'] as String);
     final name = row['name'] as String;
     if (action != 'rename') {
-      await mutate(context, ref, (ledger) => ledger.archiveCategory(kind, name, action == 'archive'));
+      await mutate(
+        context,
+        ref,
+        (ledger) => ledger.archiveCategory(kind, name, action == 'archive'),
+      );
       return;
     }
     final form = GlobalKey<FormState>();
@@ -119,22 +130,35 @@ class OrganizationPage extends ConsumerWidget {
             initialValue: name.split(' / ').last,
             decoration: const InputDecoration(labelText: 'Category name'),
             maxLength: 60,
-            validator: (value) => (value ?? '').trim().isEmpty || (value ?? '').contains('/') ? 'Enter a name without slashes' : null,
+            validator: (value) =>
+                (value ?? '').trim().isEmpty || (value ?? '').contains('/')
+                ? 'Enter a name without slashes'
+                : null,
             onSaved: (value) => label = value!.trim(),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () {
-            if (!form.currentState!.validate()) return;
-            form.currentState!.save();
-            Navigator.pop(context, label);
-          }, child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!form.currentState!.validate()) return;
+              form.currentState!.save();
+              Navigator.pop(context, label);
+            },
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
     if (next == null || !context.mounted) return;
-    await mutate(context, ref, (ledger) => ledger.renameCategory(kind, name, next));
+    await mutate(
+      context,
+      ref,
+      (ledger) => ledger.renameCategory(kind, name, next),
+    );
     if (context.mounted) ref.invalidate(snapshotProvider);
   }
 
@@ -179,15 +203,27 @@ class OrganizationPage extends ConsumerWidget {
                   return Card(
                     child: ListTile(
                       title: Text(row['name'] as String),
-                      subtitle: Text('${row['kind']}${row['archived'] == 1 ? ' · Archived' : ''}'),
+                      subtitle: Text(
+                        '${row['kind']}${row['archived'] == 1 ? ' · Archived' : ''}',
+                      ),
                       trailing: PopupMenuButton<String>(
-                        onSelected: (action) => _editCategory(context, ref, row, action),
+                        onSelected: (action) =>
+                            _editCategory(context, ref, row, action),
                         itemBuilder: (_) => [
-                          const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                          const PopupMenuItem(
+                            value: 'rename',
+                            child: Text('Rename'),
+                          ),
                           if (row['archived'] == 1)
-                            const PopupMenuItem(value: 'unarchive', child: Text('Unarchive'))
+                            const PopupMenuItem(
+                              value: 'unarchive',
+                              child: Text('Unarchive'),
+                            )
                           else
-                            const PopupMenuItem(value: 'archive', child: Text('Archive')),
+                            const PopupMenuItem(
+                              value: 'archive',
+                              child: Text('Archive'),
+                            ),
                         ],
                       ),
                     ),
@@ -260,7 +296,9 @@ class _ItemFormState extends State<_ItemForm> {
     final roots = [
       ...builtIn.where((item) => !item.contains('/')),
       for (final row in widget.rows)
-        if (row['kind'] == kind.name && row['archived'] != 1 && !(row['name'] as String).contains('/'))
+        if (row['kind'] == kind.name &&
+            row['archived'] != 1 &&
+            !(row['name'] as String).contains('/'))
           row['name'] as String,
     ];
     return AlertDialog(
