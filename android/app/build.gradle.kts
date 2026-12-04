@@ -9,6 +9,11 @@ android {
     namespace = "com.dinuka03.moneytrack"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    packaging {
+        jniLibs {
+            useLegacyPackaging = providers.gradleProperty("moneytrackCompressNative").orNull == "true"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true

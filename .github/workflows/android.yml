@@ -75,6 +75,8 @@ jobs:
           if-no-files-found: error
       - name: Build optimized per-ABI release candidates
         if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        env:
+          ORG_GRADLE_PROJECT_moneytrackCompressNative: 'true'
         run: flutter build apk --release --split-per-abi --target-platform=android-arm,android-arm64
       - name: Measure optimized candidates
         if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
@@ -97,13 +99,18 @@ jobs:
           if-no-files-found: error
       - name: Analyze ARM64 Dart and APK size
         if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
-        run: flutter build apk --release --target-platform=android-arm64 --analyze-size
+        env:
+          ORG_GRADLE_PROJECT_moneytrackCompressNative: 'true'
+        run: |
+          flutter build apk --release --target-platform=android-arm64 --analyze-size
+          mkdir -p size-analysis
+          cp "$HOME"/.flutter-devtools/apk-code-size-analysis*.json size-analysis/
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
         with:
           name: MoneyTrack-ARM64-size-analysis
-          path: ~/.flutter-devtools/apk-code-size-analysis*.json
-          if-no-files-found: warn
+          path: size-analysis/*.json
+          if-no-files-found: error
 
   sign:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/signing-test-')
