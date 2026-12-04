@@ -5,7 +5,7 @@ import 'money.dart';
 
 enum EntryKind { income, expense, transfer }
 
-typedef Row = Map<String, Object?>;
+typedef LedgerRow = Map<String, Object?>;
 
 const expenseCategories = [
   'Food and Drinks', 'Food and Drinks / Breakfast', 'Food and Drinks / Lunch',
@@ -29,13 +29,19 @@ final ledgerProvider = Provider((ref) {
 final snapshotProvider = FutureProvider((ref) => ref.watch(ledgerProvider).snapshot());
 
 class Ledger {
+  Ledger({DatabaseFactory? factory, String? path})
+    : _factory = factory ?? databaseFactory,
+      _path = path;
+
+  final DatabaseFactory _factory;
+  final String? _path;
   late final Future<Database> _database = _open();
   bool _opened = false;
 
   Future<Database> _open() async {
     _opened = true;
-    final root = await getDatabasesPath();
-    return openDatabase('$root/moneytrack.db', version: 1,
+    final path = _path ?? '${await _factory.getDatabasesPath()}/moneytrack.db';
+    return _factory.openDatabase(path, options: OpenDatabaseOptions(version: 1,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''CREATE TABLE wallets (
@@ -52,7 +58,7 @@ class Ledger {
         await db.execute('CREATE INDEX entries_wallet ON entries(wallet)');
         await db.execute('CREATE INDEX entries_target ON entries(target)');
       },
-    );
+    ));
   }
 
   Future<void> dispose() async {
@@ -83,15 +89,15 @@ class Ledger {
     }
   }
 
-  Future<void> delete(Row row) async {
+  Future<void> delete(LedgerRow row) async {
     await (await _database).delete('entries', where: 'id = ?', whereArgs: [row['id']]);
   }
 
-  Future<void> restore(Row row) async {
+  Future<void> restore(LedgerRow row) async {
     await (await _database).insert('entries', row);
   }
 
-  Future<({List<Row> wallets, List<Row> entries, int income, int expense, List<int> week})> snapshot() async {
+  Future<({List<LedgerRow> wallets, List<LedgerRow> entries, int income, int expense, List<int> week})> snapshot() async {
     return (await _database).transaction((tx) async {
       final wallets = await tx.rawQuery('''SELECT w.*, w.opening +
         COALESCE((SELECT SUM(CASE kind WHEN 'income' THEN amount ELSE -amount END)

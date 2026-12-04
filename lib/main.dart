@@ -121,7 +121,7 @@ class _DashboardState extends ConsumerState<Dashboard> {
     if (draft != null && mounted) await save((store) => store.addWallet(draft.$1, draft.$2, draft.$3));
   }
 
-  Future<void> entry(List<Row> wallets, {EntryKind kind = EntryKind.expense, Row? row}) async {
+  Future<void> entry(List<LedgerRow> wallets, {EntryKind kind = EntryKind.expense, LedgerRow? row}) async {
     if (wallets.isEmpty) {
       await wallet();
       return;
@@ -138,7 +138,7 @@ class _DashboardState extends ConsumerState<Dashboard> {
     }
   }
 
-  Future<void> delete(Row row) async {
+  Future<void> delete(LedgerRow row) async {
     final agreed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Delete transaction?'),
       actions: [
@@ -294,9 +294,9 @@ typedef Draft = ({EntryKind kind, int wallet, int? target, int amount, String ca
 
 class EntryForm extends StatefulWidget {
   const EntryForm({super.key, required this.wallets, required this.start, this.row});
-  final List<Row> wallets;
+  final List<LedgerRow> wallets;
   final EntryKind start;
-  final Row? row;
+  final LedgerRow? row;
   @override
   State<EntryForm> createState() => _EntryFormState();
 }

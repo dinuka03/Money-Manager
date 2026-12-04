@@ -3,7 +3,7 @@
         android:label="MoneyTrack"
         android:allowBackup="false"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/moneytrack_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"
