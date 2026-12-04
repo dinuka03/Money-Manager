@@ -4,6 +4,20 @@
 
 Version `1.0.0+8` advances the database to schema 7. Build 8 adds custom category rename and archive, fixed debt interest, shared-person settlements, selective record reversals, food and savings reports, a Food widget shortcut and verification of a user-selected update APK. The installer handoff requires the GitHub asset digest, an exact package, the installed signer, the expected ABI, a higher code and Android's installation approval.
 
+[Android verification run 47379713715](https://github.com/dinuka03/Money-Manager/actions/runs/47379713715) passed on application commit `5193b2a`. It passed lockfile enforcement, formatting, static analysis, 37 Flutter tests, the nine-test Android JVM suite, debug signature verification, packaged icon checks, both optimized builds and ARM64 size analysis. New tests cover interest and reversal arithmetic, settlement/refund caps, category rename and archive, older backup compatibility, backup-size limits and update metadata checks. Existing safety and rollback tests also passed.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Universal debug | 8 | 146,510,242 | 146.51 |
+| Optimized ARM64 | 2008 | 9,105,312 | 9.11 |
+| Optimized ARM32 | 1008 | 8,640,530 | 8.64 |
+
+Downloaded APKs matched their GitHub artifact checksums. The package ID is `com.dinuka03.moneytrack` for all three. Each packaged adaptive icon matches the approved visible pixels and retains its round and splash resources. All four Light and Deep Dark dashboard renders at normal and large text sizes match Build 7 byte for byte. Compared with Build 7, ARM64 grew by 27,852 bytes and ARM32 by 31,268 bytes. The debug certificate SHA-256 is `872890e414c90135a2ca9ba4fb4da8a8855fc1a8715a54f0c47b809f44ca80a9`. It differs from the Build 7 debug certificate. Both optimized APKs are unsigned. The four owner-signing inputs are unprovisioned.
+
+[Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47379713715/artifacts/15863304573) · [Optimized unsigned APKs ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47379713715/artifacts/15863232856) · [Dashboard renders ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47379713715/artifacts/15862993920) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47379713715/artifacts/15862703984)
+
+ADB detected no device. PIN and biometric behavior, actual Android picker and installer handoff, reminder and receipt restoration on Android, installed size and in-place owner-signed upgrade remain physical-device checks. The release draft workflow received a shell syntax check. No signing or draft release job ran.
+
 ### Remaining Build 8 work
 
 1. Owner provisioning and physical upgrade verification. Follow [SIGNING_GUIDE.md](SIGNING_GUIDE.md) to provision the protected environment, sign Builds 7 and 8 using the same certificate, and complete the [physical-device checklist](TESTING.md). The draft release workflow requires confirmation that the checklist passed.
