@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'features/budgets/budgets_page.dart';
 import 'features/ledger/history_page.dart';
 import 'features/ledger/ledger.dart';
 import 'features/ledger/money.dart';
@@ -351,6 +352,14 @@ class _DashboardState extends ConsumerState<Dashboard> {
               chart,
             ],
             4 => <Widget>[
+              Card(
+                child: ListTile(
+                  title: const Text('Budgets'),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const BudgetsPage()),
+                  ),
+                ),
+              ),
               Card(
                 child: ListTile(
                   title: const Text('Transaction history'),

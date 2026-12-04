@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../budgets/budget.dart';
 import 'money.dart';
 
 enum EntryKind { income, expense, transfer }
@@ -75,8 +76,11 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onUpgrade: (db, from, to) async {
+          if (from < 2) await _createBudgets(db);
+        },
         onCreate: (db, version) async {
           await db.execute(
             '''CREATE TABLE wallets (
@@ -95,9 +99,58 @@ class Ledger {
           );
           await db.execute('CREATE INDEX entries_wallet ON entries(wallet)');
           await db.execute('CREATE INDEX entries_target ON entries(target)');
+          await _createBudgets(db);
         },
       ),
     );
+  }
+
+  Future<void> _createBudgets(DatabaseExecutor db) => db.execute('''
+    CREATE TABLE budgets (
+      period TEXT NOT NULL CHECK(period IN ('daily','weekly','monthly')),
+      category TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK(amount > 0),
+      PRIMARY KEY(period, category)
+    )''');
+
+  Future<void> saveBudget(BudgetPeriod period, String category, int amount) async {
+    if (amount <= 0 || amount > maxMinor ||
+        (category.isNotEmpty && !expenseCategories.contains(category))) {
+      throw ArgumentError('Invalid budget');
+    }
+    await (await _database).insert('budgets', {
+      'period': period.name, 'category': category, 'amount': amount,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteBudget(BudgetUsage budget) async {
+    await (await _database).delete('budgets', where: 'period = ? AND category = ?',
+      whereArgs: [budget.period.name, budget.category]);
+  }
+
+  Future<List<BudgetUsage>> budgets(DateTime now) async {
+    return (await _database).transaction((tx) async {
+      final limits = await tx.query('budgets', orderBy: 'period, category');
+      final results = <BudgetUsage>[];
+      for (final period in BudgetPeriod.values) {
+        final applicable = limits.where((row) => row['period'] == period.name);
+        if (applicable.isEmpty) continue;
+        final window = budgetWindow(period, now);
+        final grouped = await tx.rawQuery('''SELECT category, SUM(amount) AS spent
+          FROM entries WHERE kind = 'expense' AND occurred >= ? AND occurred < ?
+          GROUP BY category''', [window.start.millisecondsSinceEpoch, window.end.millisecondsSinceEpoch]);
+        for (final row in applicable) {
+          final category = row['category'] as String;
+          final matching = grouped.where((entry) {
+            final name = entry['category'] as String;
+            return category.isEmpty || name == category || name.startsWith('$category / ');
+          });
+          results.add(BudgetUsage(period: period, category: category, limit: row['amount'] as int,
+            spent: matching.fold(0, (sum, entry) => sum + (entry['spent'] as int))));
+        }
+      }
+      return results;
+    });
   }
 
   Future<void> dispose() async {
