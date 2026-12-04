@@ -125,26 +125,32 @@ class _MoneyTrackState extends State<MoneyTrack> {
                 ListTile(
                   leading: const Icon(Icons.lock_outline),
                   title: const Text('Security'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SecurityPage(refreshGate: () async {
-                      await protection.currentState?.refresh();
-                    }),
-                  )),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SecurityPage(
+                        refreshGate: () async {
+                          await protection.currentState?.refresh();
+                        },
+                      ),
+                    ),
+                  ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.backup_outlined),
                   title: const Text('Encrypted backup'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => BackupPage(
-                      prefs: widget.prefs,
-                      onRestored: () => setState(() {
-                        mode = widget.prefs.getInt('mode') ?? 0;
-                        accent = widget.prefs.getInt('accent') ?? 0;
-                        reduced = widget.prefs.getBool('reduced') ?? false;
-                        hidden = widget.prefs.getBool('hidden') ?? false;
-                      }),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => BackupPage(
+                        prefs: widget.prefs,
+                        onRestored: () => setState(() {
+                          mode = widget.prefs.getInt('mode') ?? 0;
+                          accent = widget.prefs.getInt('accent') ?? 0;
+                          reduced = widget.prefs.getBool('reduced') ?? false;
+                          hidden = widget.prefs.getBool('hidden') ?? false;
+                        }),
+                      ),
                     ),
-                  )),
+                  ),
                 ),
               ],
               const ListTile(
@@ -305,13 +311,17 @@ class _DashboardState extends ConsumerState<Dashboard>
     }
   }
 
-  Future<void> wallet() async {
+  Future<void> wallet([LedgerRow? row]) async {
     final draft = await showDialog<(String, String, int)>(
       context: context,
-      builder: (_) => const WalletForm(),
+      builder: (_) => WalletForm(row: row),
     );
     if (draft != null && mounted) {
-      await save((store) => store.addWallet(draft.$1, draft.$2, draft.$3));
+      await save(
+        (store) => row == null
+            ? store.addWallet(draft.$1, draft.$2, draft.$3)
+            : store.editWallet(row['id'] as int, draft.$1, draft.$2),
+      );
     }
   }
 
@@ -396,13 +406,17 @@ class _DashboardState extends ConsumerState<Dashboard>
     );
     if (agreed != true || !mounted) return;
     Uint8List? receipt;
-    if (await save((store) async { receipt = await store.delete(row); }) && mounted) {
+    if (await save((store) async {
+          receipt = await store.delete(row);
+        }) &&
+        mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Transaction deleted'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => save((store) => store.restore(row, receipt: receipt)),
+            onPressed: () =>
+                save((store) => store.restore(row, receipt: receipt)),
           ),
         ),
       );
@@ -550,6 +564,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                   child: ListTile(
                     title: Text(row['name'] as String),
                     subtitle: Text(row['type'] as String),
+                    onTap: () => wallet(row),
                     trailing: Text(
                       widget.hidden ? '••••' : lkr(row['balance'] as int),
                     ),
@@ -825,7 +840,8 @@ class WeeklyChart extends StatelessWidget {
 }
 
 class WalletForm extends StatefulWidget {
-  const WalletForm({super.key});
+  const WalletForm({super.key, this.row});
+  final LedgerRow? row;
   @override
   State<WalletForm> createState() => _WalletFormState();
 }
@@ -834,10 +850,10 @@ class _WalletFormState extends State<WalletForm> {
   final form = GlobalKey<FormState>();
   String name = '';
   int opening = 0;
-  int type = 0;
+  late int type = widget.row?['type'] == 'Bank' ? 1 : 0;
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('New wallet'),
+    title: Text(widget.row == null ? 'New wallet' : 'Edit wallet'),
     content: Form(
       key: form,
       child: SingleChildScrollView(
@@ -845,6 +861,7 @@ class _WalletFormState extends State<WalletForm> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(
+              initialValue: widget.row?['name'] as String?,
               decoration: const InputDecoration(labelText: 'Wallet name'),
               maxLength: 60,
               validator: (value) =>
@@ -857,19 +874,20 @@ class _WalletFormState extends State<WalletForm> {
               items: options(['Cash', 'Bank']),
               onChanged: (value) => type = value!,
             ),
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'Opening balance (LKR)',
+            if (widget.row == null)
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'Opening balance (LKR)',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty || parseMinor(value!) != null
+                    ? null
+                    : 'Enter a valid amount',
+                onSaved: (value) => opening = parseMinor(value ?? '') ?? 0,
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (value) =>
-                  (value ?? '').trim().isEmpty || parseMinor(value!) != null
-                  ? null
-                  : 'Enter a valid amount',
-              onSaved: (value) => opening = parseMinor(value ?? '') ?? 0,
-            ),
           ],
         ),
       ),

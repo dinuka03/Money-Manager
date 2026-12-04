@@ -27,7 +27,10 @@ class _ReceiptPageState extends ConsumerState<ReceiptPage> {
 
   Future<void> _load({bool pick = false}) async {
     final ledger = ref.read(ledgerProvider);
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       if (pick) {
         final image = await protectedFiles.invokeMethod<Uint8List>('receipt');
@@ -36,7 +39,9 @@ class _ReceiptPageState extends ConsumerState<ReceiptPage> {
       final image = await ledger.receipt(widget.entry);
       if (mounted) setState(() => _image = image);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not load this receipt photo.');
+      if (mounted) {
+        setState(() => _error = 'Could not load this receipt photo.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -54,8 +59,13 @@ class _ReceiptPageState extends ConsumerState<ReceiptPage> {
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
             if (image != null)
-              Image.memory(image, fit: BoxFit.contain, semanticLabel: 'Receipt photo',
-                errorBuilder: (_, _, _) => const Text('This photo could not be displayed.'))
+              Image.memory(
+                image,
+                fit: BoxFit.contain,
+                semanticLabel: 'Receipt photo',
+                errorBuilder: (_, _, _) =>
+                    const Text('This photo could not be displayed.'),
+              )
             else if (!_busy && _error == null)
               const Text('No receipt attached.'),
             OutlinedButton.icon(

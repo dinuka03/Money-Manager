@@ -1,9 +1,20 @@
 part of 'ledger.dart';
 
 const _backupTables = [
-  'wallets', 'entries', 'budgets', 'savings_goals', 'savings_movements',
-  'custom_categories', 'recurring_rules', 'personal_lists', 'refunds',
-  'debts', 'debt_repayments', 'bills', 'bill_payments', 'receipts',
+  'wallets',
+  'entries',
+  'budgets',
+  'savings_goals',
+  'savings_movements',
+  'custom_categories',
+  'recurring_rules',
+  'personal_lists',
+  'refunds',
+  'debts',
+  'debt_repayments',
+  'bills',
+  'bill_payments',
+  'receipts',
 ];
 
 extension LedgerBackup on Ledger {
@@ -17,20 +28,31 @@ extension LedgerBackup on Ledger {
     )''');
   }
 
-  Future<Map<String, List<LedgerRow>>> backupRows() async => (await _database).transaction((tx) async {
-    final result = <String, List<LedgerRow>>{};
-    for (final table in _backupTables) {
-      final rows = await tx.query(table);
-      result[table] = rows.map((row) => {
-        for (final field in row.entries) field.key: field.value is Uint8List
-            ? base64Encode(field.value! as Uint8List) : field.value,
-      }).toList();
-    }
-    return result;
-  });
+  Future<Map<String, List<LedgerRow>>> backupRows() async =>
+      (await _database).transaction((tx) async {
+        final result = <String, List<LedgerRow>>{};
+        for (final table in _backupTables) {
+          final rows = await tx.query(table);
+          result[table] = rows
+              .map(
+                (row) => {
+                  for (final field in row.entries)
+                    field.key: field.value is Uint8List
+                        ? base64Encode(field.value! as Uint8List)
+                        : field.value,
+                },
+              )
+              .toList();
+        }
+        return result;
+      });
 
-  Future<void> restoreRows(Map<String, Object?> data, {required String preferences}) async {
-    if (data.length != _backupTables.length || !_backupTables.every(data.containsKey)) {
+  Future<void> restoreRows(
+    Map<String, Object?> data, {
+    required String preferences,
+  }) async {
+    if (data.length != _backupTables.length ||
+        !_backupTables.every(data.containsKey)) {
       throw const FormatException('Backup tables do not match');
     }
     await (await _database).transaction((tx) async {
@@ -38,7 +60,9 @@ extension LedgerBackup on Ledger {
       var total = 0;
       for (final table in _backupTables) {
         final source = data[table];
-        if (source is! List) throw const FormatException('Invalid backup table');
+        if (source is! List) {
+          throw const FormatException('Invalid backup table');
+        }
         total += source.length;
         if (total > 100000) throw const FormatException('Too many rows');
         final columns = await tx.rawQuery('PRAGMA table_info($table)');
@@ -55,7 +79,10 @@ extension LedgerBackup on Ledger {
       }
       await batch.commit(noResult: true);
       await _validateRestoredLedger(tx);
-      await tx.insert('backup_preferences', {'id': 1, 'payload': preferences}, conflictAlgorithm: ConflictAlgorithm.replace);
+      await tx.insert('backup_preferences', {
+        'id': 1,
+        'payload': preferences,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
   }
 
@@ -69,21 +96,36 @@ extension LedgerBackup on Ledger {
   }
 
   Future<Uint8List?> receipt(int entry) async {
-    final rows = await (await _database).query('receipts', columns: ['image'], where: 'entry = ?', whereArgs: [entry]);
+    final rows = await (await _database).query(
+      'receipts',
+      columns: ['image'],
+      where: 'entry = ?',
+      whereArgs: [entry],
+    );
     return rows.singleOrNull?['image'] as Uint8List?;
   }
 
   Future<void> saveReceipt(int entry, Uint8List image) async {
     if (!_jpeg(image)) throw const FormatException('Invalid receipt image');
-    await (await _database).insert('receipts', {'entry': entry, 'image': image}, conflictAlgorithm: ConflictAlgorithm.replace);
+    await (await _database).insert('receipts', {
+      'entry': entry,
+      'image': image,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }
 
-bool _jpeg(Uint8List bytes) => bytes.length >= 4 && bytes.length <= 650000 &&
-    bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[bytes.length - 2] == 0xff && bytes.last == 0xd9;
+bool _jpeg(Uint8List bytes) =>
+    bytes.length >= 4 &&
+    bytes.length <= 650000 &&
+    bytes[0] == 0xff &&
+    bytes[1] == 0xd8 &&
+    bytes[bytes.length - 2] == 0xff &&
+    bytes.last == 0xd9;
 
 LedgerRow _backupRow(List<LedgerRow> columns, Object? row) {
-  if (row is! Map<String, Object?> || row.length != columns.length) throw const FormatException('Invalid row');
+  if (row is! Map<String, Object?> || row.length != columns.length) {
+    throw const FormatException('Invalid row');
+  }
   final result = <String, Object?>{};
   for (final column in columns) {
     final name = column['name'] as String;
@@ -111,10 +153,12 @@ LedgerRow _backupRow(List<LedgerRow> columns, Object? row) {
 
 Future<void> _validateRestoredLedger(DatabaseExecutor db) async {
   final integrity = await db.rawQuery('PRAGMA quick_check');
-  if (integrity.single.values.single != 'ok' || (await db.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
+  if (integrity.single.values.single != 'ok' ||
+      (await db.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
     throw const FormatException('Ledger integrity check failed');
   }
-  final invalid = await db.rawQuery('''SELECT 1 FROM refunds r JOIN entries e ON e.id = r.original
+  final invalid = await db.rawQuery(
+    '''SELECT 1 FROM refunds r JOIN entries e ON e.id = r.original
     WHERE e.kind <> 'expense' OR r.occurred < e.occurred
         OR (SELECT SUM(t.amount) FROM refunds t WHERE t.original = e.id) > e.amount
     UNION ALL SELECT 1 FROM debt_repayments r JOIN debts d ON d.id = r.debt
@@ -122,6 +166,7 @@ Future<void> _validateRestoredLedger(DatabaseExecutor db) async {
     UNION ALL SELECT 1 FROM savings_movements GROUP BY goal HAVING SUM(amount) < 0
     UNION ALL SELECT 1 FROM bill_payments p JOIN entries e ON e.id = p.entry
     WHERE e.kind <> 'expense'
-    LIMIT 1''');
+    LIMIT 1''',
+  );
   if (invalid.isNotEmpty) throw const FormatException('Invalid linked amounts');
 }

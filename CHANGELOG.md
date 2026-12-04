@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0+7 Android test build
+
+- Added optional PIN and Android biometric app lock, configurable auto-lock and hidden notification amounts while app lock is enabled.
+- Added passphrase-encrypted backup and validated restore for the ledger, receipt photos, appearance preferences and reminder schedules.
+- Added wallet name and type editing and compressed expense receipt photos. Schema version 6 keeps existing records and adds receipt storage and a restore settings journal.
+
 ## 1.0.0+6 Android test build
 
 - Added principal-only debt tracking and repayments, linked refunds, category splits, and one-off and recurring bills with due reminders.

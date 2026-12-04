@@ -101,7 +101,10 @@ class ProtectionGateState extends State<ProtectionGate>
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(offstage: !visible, child: ExcludeFocus(excluding: !visible, child: widget.child)),
+        Offstage(
+          offstage: !visible,
+          child: ExcludeFocus(excluding: !visible, child: widget.child),
+        ),
         if (!visible)
           Scaffold(
             body: SafeArea(
@@ -118,16 +121,37 @@ class ProtectionGateState extends State<ProtectionGate>
                             children: [
                               const Icon(Icons.lock_outline, size: 32),
                               const SizedBox(height: 16),
-                              Text('Unlock MoneyTrack', textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.titleLarge),
+                              Text(
+                                'Unlock MoneyTrack',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
                               if (_state == null)
-                                TextButton(onPressed: refresh, child: const Text('Check security status')),
+                                TextButton(
+                                  onPressed: refresh,
+                                  child: const Text('Check security status'),
+                                ),
                               if (_state?['locked'] == true) ...[
-                                _pinField(_pin, 'PIN', submitted: (_) => _unlock(false)),
+                                _pinField(
+                                  _pin,
+                                  'PIN',
+                                  submitted: (_) => _unlock(false),
+                                ),
                                 if (_message != null) Text(_message!),
-                                FilledButton(onPressed: _busy ? null : () => _unlock(false), child: const Text('Unlock')),
-                                if (_state?['bio'] == true && _state?['available'] == true)
-                                  OutlinedButton(onPressed: _busy ? null : () => _unlock(true), child: const Text('Use biometrics')),
+                                FilledButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _unlock(false),
+                                  child: const Text('Unlock'),
+                                ),
+                                if (_state?['bio'] == true &&
+                                    _state?['available'] == true)
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _unlock(true),
+                                    child: const Text('Use biometrics'),
+                                  ),
                               ],
                             ],
                           ),
@@ -141,17 +165,23 @@ class ProtectionGateState extends State<ProtectionGate>
   }
 }
 
-Widget _pinField(TextEditingController controller, String label, {ValueChanged<String>? submitted}) =>
-    TextField(
-      controller: controller,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)],
-      decoration: InputDecoration(labelText: label),
-      onSubmitted: submitted,
-    );
+Widget _pinField(
+  TextEditingController controller,
+  String label, {
+  ValueChanged<String>? submitted,
+}) => TextField(
+  controller: controller,
+  obscureText: true,
+  autocorrect: false,
+  enableSuggestions: false,
+  keyboardType: TextInputType.number,
+  inputFormatters: [
+    FilteringTextInputFormatter.digitsOnly,
+    LengthLimitingTextInputFormatter(12),
+  ],
+  decoration: InputDecoration(labelText: label),
+  onSubmitted: submitted,
+);
 
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key, required this.refreshGate});
@@ -201,7 +231,12 @@ class _SecurityPageState extends State<SecurityPage> {
       });
       await widget.refreshGate();
     } on PlatformException {
-      if (mounted) setState(() => _message = 'Security settings could not be changed. Check your PIN and try again.');
+      if (mounted) {
+        setState(
+          () => _message =
+              'Security settings could not be changed. Check your PIN and try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -213,11 +248,19 @@ class _SecurityPageState extends State<SecurityPage> {
     final changePin = !enabled || pin.isNotEmpty || _repeat.text.isNotEmpty;
     if ((enabled && !validPin(_current.text)) ||
         (!disable && changePin && (!validPin(pin) || pin != _repeat.text))) {
-      setState(() => _message = 'Enter the current PIN when required. New PINs must match and contain 6–12 digits.');
+      setState(
+        () => _message =
+            'Enter the current PIN when required. New PINs must match and contain 6–12 digits.',
+      );
       return;
     }
-    final data = {'current': _current.text, 'next': changePin ? pin : null,
-      'minutes': _minutes, 'bio': _bio, 'disable': disable};
+    final data = {
+      'current': _current.text,
+      'next': changePin ? pin : null,
+      'minutes': _minutes,
+      'bio': _bio,
+      'disable': disable,
+    };
     _current.clear();
     _next.clear();
     _repeat.clear();
@@ -235,7 +278,10 @@ class _SecurityPageState extends State<SecurityPage> {
           children: [
             if (_message != null) Text(_message!),
             if (_state == null)
-              TextButton(onPressed: _busy ? null : () => _perform('state'), child: const Text('Reload security settings'))
+              TextButton(
+                onPressed: _busy ? null : () => _perform('state'),
+                child: const Text('Reload security settings'),
+              )
             else ...[
               if (enabled) _pinField(_current, 'Current PIN'),
               _pinField(_next, enabled ? 'New PIN (optional)' : 'New PIN'),
@@ -243,23 +289,47 @@ class _SecurityPageState extends State<SecurityPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 initialValue: _minutes,
-                decoration: const InputDecoration(labelText: 'Lock after leaving the app'),
+                decoration: const InputDecoration(
+                  labelText: 'Lock after leaving the app',
+                ),
                 items: [
                   for (final minutes in [0, 1, 5, 15])
-                    DropdownMenuItem(value: minutes, child: Text(minutes == 0 ? 'Immediately' : '$minutes min')),
+                    DropdownMenuItem(
+                      value: minutes,
+                      child: Text(
+                        minutes == 0 ? 'Immediately' : '$minutes min',
+                      ),
+                    ),
                 ],
-                onChanged: _busy ? null : (value) => setState(() => _minutes = value!),
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _minutes = value!),
               ),
               SwitchListTile(
                 title: const Text('Allow biometric unlock'),
-                subtitle: _state?['available'] == true ? null : const Text('Requires an enrolled strong biometric on Android 11 or later.'),
+                subtitle: _state?['available'] == true
+                    ? null
+                    : const Text(
+                        'Requires an enrolled strong biometric on Android 11 or later.',
+                      ),
                 value: _bio,
-                onChanged: _busy || _state?['available'] != true ? null : (value) => setState(() => _bio = value),
+                onChanged: _busy || _state?['available'] != true
+                    ? null
+                    : (value) => setState(() => _bio = value),
               ),
-              FilledButton(onPressed: _busy ? null : () => _save(false), child: const Text('Save')),
+              FilledButton(
+                onPressed: _busy ? null : () => _save(false),
+                child: const Text('Save'),
+              ),
               if (enabled) ...[
-                OutlinedButton(onPressed: _busy ? null : () => _perform('lock'), child: const Text('Lock now')),
-                TextButton(onPressed: _busy ? null : () => _save(true), child: const Text('Turn off app lock')),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _perform('lock'),
+                  child: const Text('Lock now'),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : () => _save(true),
+                  child: const Text('Turn off app lock'),
+                ),
               ],
             ],
           ],

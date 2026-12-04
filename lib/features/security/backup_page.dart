@@ -48,7 +48,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Future<void> _run(bool? export, {bool recover = false}) async {
     if (_busy) return;
     final ledger = ref.read(ledgerProvider);
-    setState(() { _busy = true; _message = null; });
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       final pending = await ledger.pendingBackupPreferences();
       if (!mounted) return;
@@ -57,7 +60,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         final staged = jsonDecode(pending) as Map<String, Object?>;
         await _apply(staged['settings'], staged['reminders']);
         await ledger.clearBackupPreferences();
-        if (mounted) setState(() { _pending = false; _message = 'Restore completed.'; });
+        if (mounted) {
+          setState(() {
+            _pending = false;
+            _message = 'Restore completed.';
+          });
+        }
         return;
       }
       if (export == null || pending != null) return;
@@ -79,14 +87,23 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           'reminders': await protectedFiles.invokeMethod<String>('reminders'),
           'ledger': await ledger.backupRows(),
         });
-        final saved = await protectedFiles.invokeMethod<bool>('backup', {'password': password, 'payload': doc});
-        if (mounted && saved == true) setState(() => _message = 'Encrypted backup saved.');
+        final saved = await protectedFiles.invokeMethod<bool>('backup', {
+          'password': password,
+          'payload': doc,
+        });
+        if (mounted && saved == true) {
+          setState(() => _message = 'Encrypted backup saved.');
+        }
         return;
       }
-      final doc = await protectedFiles.invokeMethod<String>('restore', {'password': password});
+      final doc = await protectedFiles.invokeMethod<String>('restore', {
+        'password': password,
+      });
       if (doc == null || !mounted) return;
       final data = jsonDecode(doc) as Map<String, Object?>;
-      if (data['format'] != 1 || data['reminders'] is! String || data['ledger'] is! Map<String, Object?>) {
+      if (data['format'] != 1 ||
+          data['reminders'] is! String ||
+          data['ledger'] is! Map<String, Object?>) {
         throw const FormatException('Unsupported backup');
       }
       final settings = validateBackupSettings(data['settings']);
@@ -97,27 +114,46 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Replace current MoneyTrack data?'),
-          content: const Text('This replaces financial records, receipt photos, app settings and reminders with the contents of this backup.'),
+          content: const Text(
+            'This replaces financial records, receipt photos, app settings and reminders with the contents of this backup.',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Replace'),
+            ),
           ],
         ),
       );
       if (replace != true || !mounted) return;
-      await ledger.restoreRows(data['ledger'] as Map<String, Object?>,
-        preferences: jsonEncode({'settings': settings, 'reminders': reminders}));
+      await ledger.restoreRows(
+        data['ledger'] as Map<String, Object?>,
+        preferences: jsonEncode({'settings': settings, 'reminders': reminders}),
+      );
       if (mounted) {
         setState(() => _pending = true);
         ref.invalidate(snapshotProvider);
       }
       await _apply(settings, reminders);
       await ledger.clearBackupPreferences();
-      if (mounted) setState(() { _pending = false; _message = 'Restore completed.'; });
+      if (mounted) {
+        setState(() {
+          _pending = false;
+          _message = 'Restore completed.';
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _message = _pending
-          ? 'Records were restored. Choose Finish restore to apply settings and reminders.'
-          : 'The backup operation failed. Check the file, passphrase, and available storage.');
+      if (mounted) {
+        setState(
+          () => _message = _pending
+              ? 'Records were restored. Choose Finish restore to apply settings and reminders.'
+              : 'The backup operation failed. Check the file, passphrase, and available storage.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,15 +166,26 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Back up records, wallets, settings, reminders and receipt photos. Keep the passphrase in a safe place.'),
+          const Text(
+            'Back up records, wallets, settings, reminders and receipt photos. Keep the passphrase in a safe place.',
+          ),
           const SizedBox(height: 16),
           if (_message != null) Text(_message!),
           if (_busy) const LinearProgressIndicator(),
           if (_pending)
-            FilledButton(onPressed: _busy ? null : () => _run(null, recover: true), child: const Text('Finish restore'))
+            FilledButton(
+              onPressed: _busy ? null : () => _run(null, recover: true),
+              child: const Text('Finish restore'),
+            )
           else ...[
-            FilledButton(onPressed: _busy ? null : () => _run(true), child: const Text('Create encrypted backup')),
-            OutlinedButton(onPressed: _busy ? null : () => _run(false), child: const Text('Restore from backup')),
+            FilledButton(
+              onPressed: _busy ? null : () => _run(true),
+              child: const Text('Create encrypted backup'),
+            ),
+            OutlinedButton(
+              onPressed: _busy ? null : () => _run(false),
+              child: const Text('Restore from backup'),
+            ),
           ],
         ],
       ),
@@ -199,21 +246,32 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
         children: [
           field(_password, 'Passphrase'),
           if (widget.confirm) field(_repeat, 'Confirm passphrase'),
-          if (_invalid) const Text('Enter 12–256 characters and confirm the same passphrase when creating a backup.'),
+          if (_invalid)
+            const Text(
+              'Enter 12–256 characters and confirm the same passphrase when creating a backup.',
+            ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () {
-          final value = _password.text;
-          if (value.length < 12 || value.length > 256 || (widget.confirm && value != _repeat.text)) {
-            setState(() => _invalid = true);
-          } else {
-            _password.clear();
-            _repeat.clear();
-            Navigator.pop(context, value);
-          }
-        }, child: const Text('Continue')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = _password.text;
+            if (value.length < 12 ||
+                value.length > 256 ||
+                (widget.confirm && value != _repeat.text)) {
+              setState(() => _invalid = true);
+            } else {
+              _password.clear();
+              _repeat.clear();
+              Navigator.pop(context, value);
+            }
+          },
+          child: const Text('Continue'),
+        ),
       ],
     );
   }

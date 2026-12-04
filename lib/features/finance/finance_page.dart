@@ -638,7 +638,9 @@ class RefundPage extends ConsumerWidget {
                     OutlinedButton.icon(
                       icon: const Icon(Icons.receipt_long_outlined),
                       onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => ReceiptPage(entry: id)),
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReceiptPage(entry: id),
+                        ),
                       ),
                       label: const Text('Receipt photo'),
                     ),

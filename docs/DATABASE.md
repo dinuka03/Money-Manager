@@ -1,6 +1,6 @@
 # Database
 
-`moneytrack.db` is a SQLite database using schema version 2. Foreign keys are enabled per connection.
+`moneytrack.db` is a SQLite database using schema version 6. Foreign keys are enabled per connection.
 
 - `wallets` stores wallet ID, case-insensitively unique name, cash or bank type, and opening amount.
 - `entries` stores ID, source wallet, optional target wallet, type, integer amount, category, note and occurrence timestamp.
@@ -20,3 +20,7 @@ Build 6 upgrades schema version 4 to 5 by adding `refunds`, `debts`, `debt_repay
 Split expenses create all category lines in one SQLite transaction. A bill payment and its next occurrence advance together. The bill and due-date key guards against duplicate payment. Monthly rules retain the original day-of-month anchor, with shorter months clamped to their last day. Android due-date notifications reuse the existing alarm schedule and show only a count of due or overdue payments.
 
 Build 4 creates `custom_categories`, `recurring_rules` and `personal_lists` in schema version 4. Category paths are saved as text in each entry to preserve historical names. Recurring rules store a calendar anchor and a due ordinal. A single transaction posts due entries and advances that ordinal, so retries or concurrent refreshes cannot insert the same occurrence twice. Monthly rules preserve their original day where possible and use the last day in shorter months. A refresh processes at most 120 occurrences per rule. Personal list items do not post transactions.
+
+Build 7 adds `receipts` and `backup_preferences` in the schema 5-to-6 migration. Each receipt is a JPEG BLOB tied to an existing entry and limited to 650,000 bytes. An entry deletion cascades to its receipt. Undo restores the entry and receipt together. Wallet edits preserve the wallet ID and opening amount.
+
+Backup format 1 encrypts a versioned, allowlisted record snapshot with AES-256-GCM and a key derived from the backup passphrase. Device credentials and app lock settings stay on the device. Restore authenticates the file before asking for replacement approval. Schema, foreign keys and linked financial totals are checked inside the transaction that replaces rows. A journal stores settings and reminder preferences until both are reapplied. If applying preferences is interrupted, open Encrypted backup and use Finish restore. The live database remains in Android app-private storage.

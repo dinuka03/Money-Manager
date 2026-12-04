@@ -83,6 +83,7 @@ DateTime recurringDate(DateTime first, RepeatInterval interval, int ordinal) {
   final last = DateTime(first.year, month + 1, 0).day;
   return DateTime(first.year, month, first.day <= last ? first.day : last);
 }
+
 class Ledger {
   Ledger({DatabaseFactory? factory, String? path})
     : _factory = factory ?? databaseFactory,
@@ -487,6 +488,22 @@ class Ledger {
     });
   }
 
+  Future<void> editWallet(int id, String name, String type) async {
+    final label = name.trim();
+    if (label.isEmpty ||
+        label.length > 60 ||
+        (type != 'Cash' && type != 'Bank')) {
+      throw ArgumentError('Invalid wallet');
+    }
+    final updated = await (await _database).update(
+      'wallets',
+      {'name': label, 'type': type},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (updated != 1) throw StateError('Wallet no longer exists');
+  }
+
   Future<void> saveEntry({
     int? id,
     required EntryKind kind,
@@ -533,8 +550,12 @@ class Ledger {
   Future<Uint8List?> delete(LedgerRow row) async =>
       (await _database).transaction((tx) async {
         final id = row['id'];
-        final images = await tx.query('receipts', columns: ['image'],
-          where: 'entry = ?', whereArgs: [id]);
+        final images = await tx.query(
+          'receipts',
+          columns: ['image'],
+          where: 'entry = ?',
+          whereArgs: [id],
+        );
         await tx.delete('entries', where: 'id = ?', whereArgs: [id]);
         return images.isEmpty ? null : images.single['image'] as Uint8List;
       });
@@ -543,7 +564,9 @@ class Ledger {
     await (await _database).transaction((tx) async {
       await tx.insert('entries', row);
       if (receipt != null) {
-        if (!_jpeg(receipt)) throw const FormatException('Invalid receipt image');
+        if (!_jpeg(receipt)) {
+          throw const FormatException('Invalid receipt image');
+        }
         await tx.insert('receipts', {'entry': row['id'], 'image': receipt});
       }
     });

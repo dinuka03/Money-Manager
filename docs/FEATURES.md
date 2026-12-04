@@ -13,12 +13,13 @@
 
 ## Pending
 
-- Wallet management after creation, category rename and archive, receipt attachments, planning, limits and no-spend days.
+- Category rename and archive, planning, limits and no-spend days.
 - Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
 - Food and savings report expansions.
 - Daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries and bill payments.
-- Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update installation, production signing and release.
+- Complete English and Sinhala localization, bundled fonts, verified in-app update installation, production signing and release.
+- Debt interest, shared-person settlements, linked-record reversals, and any widget features beyond transaction shortcuts.
 
 ## Verified in Android test build 2
 
@@ -54,3 +55,9 @@
 - Atomic category splits against an explicit expense total. Categorized lines appear in transaction history.
 - One-time bills and weekly or monthly bills and subscriptions, with recorded occurrence payments and a configurable Android payment-due reminder.
 - Wallet-filtered net spending reports, highest net expense category, and user-selected PDF and Excel file exports on Android.
+
+## Build 7 implementation
+
+- Optional 6–12 digit PIN, Keystore-backed PIN verification, configurable auto-lock and strong biometric unlock on Android 11 or later. Device validation is pending.
+- Android encrypted backup and restore for records, wallets, receipts, app appearance and reminder preferences. A separate backup passphrase protects the file.
+- Wallet name and type editing while retaining historical balances and links. One compressed receipt photo per expense, with replacement and delete undo.
