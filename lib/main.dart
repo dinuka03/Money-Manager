@@ -1,122 +1,364 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'features/ledger/ledger.dart';
+import 'features/ledger/money.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  runApp(ProviderScope(child: MoneyTrack(prefs: prefs)));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MoneyTrack extends StatefulWidget {
+  const MoneyTrack({super.key, required this.prefs});
+  final SharedPreferences prefs;
+  @override
+  State<MoneyTrack> createState() => _MoneyTrackState();
+}
 
-  // This widget is the root of your application.
+class _MoneyTrackState extends State<MoneyTrack> {
+  late int mode = widget.prefs.getInt('mode') ?? 0;
+  late int accent = widget.prefs.getInt('accent') ?? 0;
+  late bool reduced = widget.prefs.getBool('reduced') ?? false;
+  late bool hidden = widget.prefs.getBool('hidden') ?? false;
+
+  ThemeData theme(bool dark) {
+    final surface = dark ? Colors.black : Colors.white;
+    final primary = [
+      Color(dark ? 0xff10b981 : 0xff059669),
+      const Color(0xff2563eb),
+      const Color(0xffeab308),
+    ][accent];
+    final text = dark ? Colors.white : const Color(0xff111827);
+    return ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: surface,
+      colorScheme: ColorScheme.fromSeed(seedColor: primary, brightness: dark ? Brightness.dark : Brightness.light).copyWith(
+        surface: surface, onSurface: text, secondaryContainer: Color(dark ? 0xff101c17 : 0xffddf8eb),
+        onSecondaryContainer: text, onSurfaceVariant: Color(dark ? 0xffb0b0b0 : 0xff374151),
+        outlineVariant: Color(dark ? 0xff262626 : 0xffd1d5db), error: Color(dark ? 0xffe5484d : 0xffdc2626),
+      ),
+      cardTheme: CardThemeData(color: Color(dark ? 0xff121212 : 0xfff3f4f6), elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+    );
+  }
+
+  void settings(BuildContext context) {
+    showModalBottomSheet<void>(context: context, builder: (_) => StatefulBuilder(
+      builder: (context, refresh) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(20), children: [
+        Text('Settings', style: Theme.of(context).textTheme.titleLarge),
+        DropdownButtonFormField<int>(initialValue: mode, decoration: const InputDecoration(labelText: 'Theme'),
+          items: options(['System', 'Light', 'Dark']),
+          onChanged: (value) {
+            setState(() => mode = value!);
+            widget.prefs.setInt('mode', mode);
+            refresh(() {});
+          }),
+        DropdownButtonFormField<int>(initialValue: accent, decoration: const InputDecoration(labelText: 'Accent'),
+          items: options(['Green', 'Blue', 'Gold']),
+          onChanged: (value) {
+            setState(() => accent = value!);
+            widget.prefs.setInt('accent', accent);
+            refresh(() {});
+          }),
+        SwitchListTile(title: const Text('Reduce motion'), value: reduced, onChanged: (value) {
+          setState(() => reduced = value);
+          widget.prefs.setBool('reduced', reduced);
+          refresh(() {});
+        }),
+        const ListTile(title: Text('MoneyTrack 1.0.0'), subtitle: Text('Manage Money. Live Better.')),
+      ])),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'MoneyTrack', debugShowCheckedModeBanner: false,
+    theme: theme(false), darkTheme: theme(true), themeMode: ThemeMode.values[mode],
+    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(
+      disableAnimations: reduced || MediaQuery.disableAnimationsOf(context),
+    ), child: child!),
+    home: Dashboard(hidden: hidden, settings: settings, toggle: () {
+      setState(() => hidden = !hidden);
+      widget.prefs.setBool('hidden', hidden);
+    }),
+  );
+}
+
+List<DropdownMenuItem<int>> options(List<String> labels) => [
+  for (final (id, title) in labels.indexed) DropdownMenuItem(value: id, child: Text(title)),
+];
+
+class Dashboard extends ConsumerStatefulWidget {
+  const Dashboard({super.key, required this.hidden, required this.settings, required this.toggle});
+  final bool hidden;
+  final ValueChanged<BuildContext> settings;
+  final VoidCallback toggle;
+  @override
+  ConsumerState<Dashboard> createState() => _DashboardState();
+}
+
+class _DashboardState extends ConsumerState<Dashboard> {
+  int tab = 0;
+
+  Future<bool> save(Future<void> Function(Ledger) action) async {
+    try {
+      await action(ref.read(ledgerProvider));
+      if (mounted) ref.invalidate(snapshotProvider);
+      return true;
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save. Check your inputs and available storage.')),
+      );
+      return false;
+    }
+  }
+
+  Future<void> wallet() async {
+    final draft = await showDialog<(String, String, int)>(context: context, builder: (_) => const WalletForm());
+    if (draft != null && mounted) await save((store) => store.addWallet(draft.$1, draft.$2, draft.$3));
+  }
+
+  Future<void> entry(List<Row> wallets, {EntryKind kind = EntryKind.expense, Row? row}) async {
+    if (wallets.isEmpty) {
+      await wallet();
+      return;
+    }
+    if (kind == EntryKind.transfer && wallets.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create two wallets to transfer money.')));
+      return;
+    }
+    final draft = await showDialog<Draft>(context: context, builder: (_) => EntryForm(wallets: wallets, start: kind, row: row));
+    if (draft != null && mounted) {
+      await save((store) => store.saveEntry(id: row?['id'] as int?, kind: draft.kind,
+        wallet: draft.wallet, target: draft.target, amount: draft.amount,
+        category: draft.category, note: draft.note, date: draft.date));
+    }
+  }
+
+  Future<void> delete(Row row) async {
+    final agreed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Delete transaction?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+      ],
+    ));
+    if (agreed != true || !mounted) return;
+    if (await save((store) => store.delete(row)) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('Transaction deleted'),
+        action: SnackBarAction(label: 'Undo', onPressed: () => save((store) => store.restore(row)))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+    final snapshot = ref.watch(snapshotProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(['MoneyTrack', 'Wallets', 'Add', 'Reports', 'More'][tab]),
+        actions: [IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => widget.settings(context))]),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (value) {
+        if (value == 2) {
+          final data = snapshot.valueOrNull;
+          if (data != null) entry(data.wallets);
+        } else {
+          setState(() => tab = value);
+        }
+      }, destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'Wallets'),
+        NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'Add'),
+        NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Reports'),
+        NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+      ]),
+      body: snapshot.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(child: OutlinedButton(onPressed: () => ref.invalidate(snapshotProvider), child: const Text('Could not load finances. Retry'))),
+        data: (data) {
+          final balance = data.wallets.fold(0, (sum, row) => sum + (row['balance'] as int));
+          final totals = Card(child: Column(children: [
+            ListTile(title: const Text('Income this month'), trailing: Text(lkr(data.income))),
+            ListTile(title: const Text('Expenses this month'), trailing: Text(lkr(data.expense))),
+          ]));
+          final chart = WeeklyChart(amounts: data.week);
+          final children = switch (tab) {
+            1 => <Widget>[
+              FilledButton.icon(onPressed: wallet, icon: const Icon(Icons.add), label: const Text('New wallet')),
+              if (data.wallets.isEmpty) const Text('Create a cash wallet or bank account to get started.'),
+              for (final row in data.wallets) Card(child: ListTile(
+                title: Text(row['name'] as String), subtitle: Text(row['type'] as String),
+                trailing: Text(widget.hidden ? '••••' : lkr(row['balance'] as int)))),
+            ],
+            3 => <Widget>[totals, const Text('Expenses over the last seven days'), chart],
+            4 => <Widget>[Card(child: ListTile(title: const Text('Settings'), onTap: () => widget.settings(context)))],
+            _ => <Widget>[
+              Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Expanded(child: Text('Total balance')),
+                    IconButton(tooltip: widget.hidden ? 'Show balance' : 'Hide balance', onPressed: widget.toggle,
+                      icon: Icon(widget.hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined)),
+                  ]),
+                  Text(widget.hidden ? '••••' : lkr(balance), style: Theme.of(context).textTheme.headlineMedium),
+                ]),
+              )),
+              totals,
+              Wrap(spacing: 8, children: [
+                for (final (kind, label) in [(EntryKind.income, 'Income'), (EntryKind.expense, 'Expense'), (EntryKind.transfer, 'Transfer')])
+                  FilledButton.tonal(onPressed: () => entry(data.wallets, kind: kind), child: Text(label)),
+              ]),
+              const Text('Expenses over the last seven days'),
+              chart,
+              const Text('Recent transactions'),
+              if (data.entries.isEmpty) const Text('Your transactions will appear here.'),
+              for (final row in data.entries) Card(child: ListTile(
+                title: Text(row['category'] as String),
+                subtitle: Text(lkr(row['amount'] as int)),
+                onTap: () => entry(data.wallets, kind: EntryKind.values.byName(row['kind'] as String), row: row),
+                trailing: IconButton(tooltip: 'Delete transaction', icon: const Icon(Icons.delete_outline), onPressed: () => delete(row)),
+              )),
+            ],
+          };
+          return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 660), child: ListView.separated(
+            padding: const EdgeInsets.all(16), itemCount: children.length,
+            itemBuilder: (_, index) => children[index], separatorBuilder: (_, _) => const SizedBox(height: 10),
+          )));
+        },
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
+class WeeklyChart extends StatelessWidget {
+  const WeeklyChart({super.key, required this.amounts});
+  final List<int> amounts;
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+    final peak = amounts.fold(1, (max, value) => value > max ? value : max);
+    final now = DateTime.now();
+    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+      for (final (index, amount) in amounts.indexed) Expanded(child: Tooltip(
+        message: lkr(amount),
+        child: Column(children: [
+          SizedBox(height: 70, child: Align(alignment: Alignment.bottomCenter, child: Container(
+            width: 12, height: 2 + 68 * amount / peak, color: Theme.of(context).colorScheme.primary,
+          ))),
+          Text(DateTime(now.year, now.month, now.day - 6 + index).day.toString()),
+        ]),
+      )),
+    ])));
+  }
+}
+
+class WalletForm extends StatefulWidget {
+  const WalletForm({super.key});
+  @override
+  State<WalletForm> createState() => _WalletFormState();
+}
+
+class _WalletFormState extends State<WalletForm> {
+  final form = GlobalKey<FormState>();
+  String name = '';
+  int opening = 0;
+  int type = 0;
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('New wallet'),
+    content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextFormField(decoration: const InputDecoration(labelText: 'Wallet name'), maxLength: 60,
+        validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+        onSaved: (value) => name = value!.trim()),
+      DropdownButtonFormField<int>(initialValue: type, decoration: const InputDecoration(labelText: 'Type'),
+        items: options(['Cash', 'Bank']), onChanged: (value) => type = value!),
+      TextFormField(decoration: const InputDecoration(labelText: 'Opening balance (LKR)'),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: (value) => (value ?? '').trim().isEmpty || parseMinor(value!) != null ? null : 'Enter a valid amount',
+        onSaved: (value) => opening = parseMinor(value ?? '') ?? 0),
+    ]))),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () {
+        if (!form.currentState!.validate()) return;
+        form.currentState!.save();
+        Navigator.pop(context, (name, type == 0 ? 'Cash' : 'Bank', opening));
+      }, child: const Text('Save')),
+    ],
+  );
+}
+
+typedef Draft = ({EntryKind kind, int wallet, int? target, int amount, String category, String note, DateTime date});
+
+class EntryForm extends StatefulWidget {
+  const EntryForm({super.key, required this.wallets, required this.start, this.row});
+  final List<Row> wallets;
+  final EntryKind start;
+  final Row? row;
+  @override
+  State<EntryForm> createState() => _EntryFormState();
+}
+
+class _EntryFormState extends State<EntryForm> {
+  final form = GlobalKey<FormState>();
+  late EntryKind kind = widget.start;
+  late int wallet = (widget.row?['wallet'] ?? widget.wallets.first['id']) as int;
+  late int? target = widget.row?['target'] as int?;
+  late String? category = widget.row?['category'] as String?;
+  late DateTime date = widget.row == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(widget.row!['occurred'] as int);
+  int amount = 0;
+  String note = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = kind == EntryKind.income ? incomeCategories : expenseCategories;
+    final wallets = [for (final item in widget.wallets)
+      DropdownMenuItem<int>(value: item['id'] as int, child: Text(item['name'] as String, overflow: TextOverflow.ellipsis))];
+    return AlertDialog(
+      title: Text(widget.row == null ? 'New transaction' : 'Edit transaction'),
+      content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<EntryKind>(initialValue: kind, decoration: const InputDecoration(labelText: 'Type'),
+          items: [for (final item in EntryKind.values)
+            if (item != EntryKind.transfer || wallets.length > 1) DropdownMenuItem(value: item, child: Text(item.name))],
+          onChanged: (value) => setState(() { kind = value!; category = null; })),
+        DropdownButtonFormField<int>(initialValue: wallet, items: wallets, isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Wallet'),
+          onChanged: (value) => setState(() {wallet = value!; if (target == wallet) target = null;})),
+        if (kind == EntryKind.transfer)
+          DropdownButtonFormField<int>(key: ValueKey(wallet), initialValue: target, isExpanded: true,
+            items: wallets.where((option) => option.value != wallet).toList(),
+            decoration: const InputDecoration(labelText: 'To wallet'),
+            validator: (value) => value == null ? 'Choose a wallet' : null,
+            onChanged: (value) => target = value)
+        else
+          DropdownButtonFormField<String>(key: ValueKey(kind), initialValue: category, isExpanded: true,
+            items: [for (final value in categories) DropdownMenuItem(value: value, child: Text(value, overflow: TextOverflow.ellipsis))],
+            decoration: const InputDecoration(labelText: 'Category'),
+            validator: (value) => value == null ? 'Choose a category' : null,
+            onChanged: (value) => category = value),
+        TextFormField(initialValue: widget.row == null ? null : lkr(widget.row!['amount'] as int).substring(4),
+          decoration: const InputDecoration(labelText: 'Amount (LKR)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (value) => (parseMinor(value ?? '') ?? 0) <= 0 ? 'Enter a positive amount' : null,
+          onSaved: (value) => amount = parseMinor(value!)!),
+        TextFormField(initialValue: widget.row?['note'] as String?, maxLength: 240,
+          decoration: const InputDecoration(labelText: 'Note'), onSaved: (value) => note = value ?? ''),
+        OutlinedButton(onPressed: () async {
+          final result = await showDatePicker(context: context, firstDate: DateTime(1900), lastDate: DateTime.now(), initialDate: date);
+          if (result != null && mounted) setState(() => date = result);
+        }, child: Text(MaterialLocalizations.of(context).formatMediumDate(date))),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: () {
+          if (!form.currentState!.validate()) return;
+          form.currentState!.save();
+          Navigator.pop(context, (kind: kind, wallet: wallet, target: kind == EntryKind.transfer ? target : null,
+            category: kind == EntryKind.transfer ? 'Transfer' : category!, amount: amount, note: note, date: date));
+        }, child: const Text('Save')),
+      ],
     );
   }
 }

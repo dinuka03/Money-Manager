@@ -43,3 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+*.jks
+*.keystore
+key.properties
+*.db
+*.db-*
+*.sqlite*
+*.moneytrack-backup
+.env

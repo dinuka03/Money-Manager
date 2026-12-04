@@ -1,0 +1,121 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'money.dart';
+
+enum EntryKind { income, expense, transfer }
+
+typedef Row = Map<String, Object?>;
+
+const expenseCategories = [
+  'Food and Drinks', 'Food and Drinks / Breakfast', 'Food and Drinks / Lunch',
+  'Food and Drinks / Dinner', 'Food and Drinks / Snacks', 'Food and Drinks / Tea and Drinks',
+  'Transport', 'Transport / Bus', 'Transport / Train', 'Transport / Taxi',
+  'Transport / Fuel', 'Transport / Parking', 'Education', 'Education / Course Fees',
+  'Education / Books', 'Education / Printing', 'Education / Stationery',
+  'Education / Exam Fees', 'Mobile and Internet', 'Accommodation', 'Shopping',
+  'Health', 'Entertainment', 'Bills', 'Family and Friends', 'Loans and Debts', 'Other Expenses',
+];
+const incomeCategories = [
+  'Salary', 'Family Allowance', 'Scholarship', 'Freelancing', 'Business', 'Gifts', 'Other Income',
+];
+
+final ledgerProvider = Provider((ref) {
+  final store = Ledger();
+  ref.onDispose(store.dispose);
+  return store;
+});
+
+final snapshotProvider = FutureProvider((ref) => ref.watch(ledgerProvider).snapshot());
+
+class Ledger {
+  late final Future<Database> _database = _open();
+  bool _opened = false;
+
+  Future<Database> _open() async {
+    _opened = true;
+    final root = await getDatabasesPath();
+    return openDatabase('$root/moneytrack.db', version: 1,
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: (db, version) async {
+        await db.execute('''CREATE TABLE wallets (
+          id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+          type TEXT NOT NULL CHECK(type IN ('Cash','Bank')), opening INTEGER NOT NULL)''');
+        await db.execute('''CREATE TABLE entries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, wallet INTEGER NOT NULL REFERENCES wallets(id),
+          target INTEGER REFERENCES wallets(id), kind TEXT NOT NULL,
+          amount INTEGER NOT NULL CHECK(amount > 0), category TEXT NOT NULL,
+          note TEXT NOT NULL, occurred INTEGER NOT NULL,
+          CHECK ((kind = 'transfer' AND target IS NOT NULL AND target <> wallet)
+            OR (kind IN ('income','expense') AND target IS NULL)))''');
+        await db.execute('CREATE INDEX entries_date ON entries(occurred DESC, id DESC)');
+        await db.execute('CREATE INDEX entries_wallet ON entries(wallet)');
+        await db.execute('CREATE INDEX entries_target ON entries(target)');
+      },
+    );
+  }
+
+  Future<void> dispose() async {
+    if (_opened) await (await _database).close();
+  }
+
+  Future<void> addWallet(String name, String type, int opening) async {
+    if (name.trim().isEmpty || opening < 0 || opening > maxMinor) {
+      throw ArgumentError('Invalid wallet');
+    }
+    await (await _database).insert('wallets', {'name': name.trim(), 'type': type, 'opening': opening});
+  }
+
+  Future<void> saveEntry({int? id, required EntryKind kind, required int wallet,
+    int? target, required int amount, required String category, required String note,
+    required DateTime date}) async {
+    if (amount <= 0 || amount > maxMinor ||
+        (kind == EntryKind.transfer ? target == null || target == wallet : target != null)) {
+      throw ArgumentError('Invalid transaction');
+    }
+    final values = {'kind': kind.name, 'wallet': wallet, 'target': target, 'amount': amount,
+      'category': category, 'note': note.trim(), 'occurred': date.millisecondsSinceEpoch};
+    final db = await _database;
+    if (id == null) {
+      await db.insert('entries', values);
+    } else {
+      await db.update('entries', values, where: 'id = ?', whereArgs: [id]);
+    }
+  }
+
+  Future<void> delete(Row row) async {
+    await (await _database).delete('entries', where: 'id = ?', whereArgs: [row['id']]);
+  }
+
+  Future<void> restore(Row row) async {
+    await (await _database).insert('entries', row);
+  }
+
+  Future<({List<Row> wallets, List<Row> entries, int income, int expense, List<int> week})> snapshot() async {
+    return (await _database).transaction((tx) async {
+      final wallets = await tx.rawQuery('''SELECT w.*, w.opening +
+        COALESCE((SELECT SUM(CASE kind WHEN 'income' THEN amount ELSE -amount END)
+          FROM entries WHERE wallet = w.id), 0) +
+        COALESCE((SELECT SUM(amount) FROM entries WHERE target = w.id), 0) AS balance
+        FROM wallets w ORDER BY w.name''');
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month);
+      final end = DateTime(now.year, now.month + 1);
+      final totals = await tx.rawQuery('''SELECT kind, SUM(amount) AS total FROM entries
+        WHERE occurred >= ? AND occurred < ? GROUP BY kind''',
+        [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch]);
+      final byKind = {for (final row in totals) row['kind']: row['total'] as int};
+      final edges = [for (var i = 6; i >= -1; i--) DateTime(now.year, now.month, now.day - i).millisecondsSinceEpoch];
+      final weekly = await tx.rawQuery('''SELECT amount, occurred FROM entries
+        WHERE kind = 'expense' AND occurred >= ? AND occurred < ?''', [edges.first, edges.last]);
+      final week = List.filled(7, 0);
+      for (final row in weekly) {
+        final day = edges.lastIndexWhere((edge) => edge <= (row['occurred'] as int));
+        week[day] += row['amount'] as int;
+      }
+      final entries = await tx.query('entries', orderBy: 'occurred DESC, id DESC', limit: 20);
+      return (wallets: wallets, entries: entries, income: byKind['income'] ?? 0,
+        expense: byKind['expense'] ?? 0, week: week);
+    });
+  }
+}
