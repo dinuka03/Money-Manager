@@ -13,13 +13,14 @@
 
 ## Pending
 
-- Category rename and archive, planning, limits and no-spend days.
+- Planning, limits and no-spend days.
 - Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
-- Food and savings report expansions.
 - Daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries and bill payments.
-- Complete English and Sinhala localization, bundled fonts, verified in-app update installation, production signing and release.
-- Debt interest, shared-person settlements, linked-record reversals, and any widget features beyond transaction shortcuts.
+- Complete English and Sinhala app localization, bundled fonts, production signing and release.
+- On-device verification of APK update installation, backup and security controls.
+- Bill payment and historical category-split reversals. Build 8 supports refund, principal, interest and shared-settlement reversals.
+- Additional widget capabilities beyond balances-free shortcuts still need a design and on-device verification.
 
 ## Verified in Android test build 2
 
@@ -61,3 +62,13 @@
 - Optional 6–12 digit PIN, Keystore-backed PIN verification, configurable auto-lock and strong biometric unlock on Android 11 or later. Device validation is pending.
 - Android encrypted backup and restore for records, wallets, receipts, app appearance and reminder preferences. A separate backup passphrase protects the file.
 - Wallet name and type editing while retaining historical balances and links. One compressed receipt photo per expense, with replacement and delete undo.
+
+## Build 8 implementation
+
+- Rename or archive custom categories, including child categories. Archived categories are hidden from new-entry forms while existing transactions and schedules remain usable.
+- Track fixed agreed interest separately from principal. Record interest as income from lending or as an expense from borrowing when it is paid.
+- Assign parts of an existing expense to named people and apply partial or full reimbursements to a receiving wallet. Refunds and allocated shares cannot exceed the original expense.
+- Reverse refunds, principal repayments, interest repayments and shared settlements while retaining the original records.
+- View today's, weekly and monthly food totals by wallet, recent goal movements and six-month savings contributions and withdrawals.
+- Open the food report from the Android home-screen widget. The shortcuts have English and Sinhala labels and display no financial amounts.
+- Verify a user-selected release APK against the GitHub asset digest and match package, signing certificate, ABI and increasing version code before opening Android's installer.

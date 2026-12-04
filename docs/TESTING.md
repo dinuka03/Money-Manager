@@ -23,3 +23,18 @@ Build 6 checks debt accounting, linked refunds, atomic split validation, duplica
 For Build 7, use mock data on a phone to check PIN setup, incorrect PIN throttling, all auto-lock intervals, process restart, app switching and visibility in recents. On Android 11 or later, enable an enrolled strong biometric and verify the PIN fallback after enrollment changes. Check that protected reminder notifications hide financial amounts.
 
 Create a backup with a wallet, linked financial records, an expense with a receipt, and a custom reminder. Restore the file into a test installation, compare balances and schedules, and open the receipt. Try cancellation, a wrong passphrase, a truncated file, and an interrupted settings restore. Use the same signing certificate when checking an in-place upgrade over a populated Build 6 installation.
+
+## Build 8 physical-device release checklist
+
+Record the APK SHA-256, installed ABI and version code, Android version, device model, and each outcome. Use fictional financial data.
+
+- [ ] Install owner-signed Build 7 on a test profile and upgrade in place to owner-signed Build 8 with the same ABI. Verify the certificate before both installs. Check balances, transaction links, receipt photos, savings goals and reminders after the upgrade.
+- [ ] Rename a custom category with a child, check historical grouping, and confirm archived names disappear from new entries. Check existing bills and recurring rules still work.
+- [ ] Record borrowed and lent principal and interest. Check income, expenses and wallet balances after payment and reversal. Record partial settlements and a vendor refund on one shared expense, then reverse a settlement and recheck the totals.
+- [ ] Compare food and savings totals by wallet, period and goal. Test the Food widget shortcut with Income and Expense in English and Sinhala.
+- [ ] Check both themes, regular and large text, icon masks and splash, navigation and forms on a narrow device.
+- [ ] Set and change a PIN, reach the retry threshold, wait and unlock, and test each auto-lock interval. Verify privacy in recents, after restart and in notifications.
+- [ ] Test strong biometrics on Android 11 or later, PIN fallback without a supported biometric, biometric re-enrollment and cancellation.
+- [ ] Restore a backup with receipts, linked records and reminders. Test a Build 7 backup, a wrong passphrase, corrupted and oversized files, picker cancellation and interruption while applying settings. Rejected restores must retain current data.
+- [ ] Test the update verifier with wrong digest, package, certificate and ABI, and equal or older version. Check permission denial and cancellation. Confirm Android asks for final installation approval and the same-certificate upgrade preserves data.
+- [ ] Check reminder delivery and actions after reboot, time-zone changes and Doze. Measure startup, memory, installed size and battery behavior.

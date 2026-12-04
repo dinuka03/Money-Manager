@@ -1,5 +1,16 @@
 # Development status
 
+## Build 8 financial features and release preparation
+
+Version `1.0.0+8` advances the database to schema 7. Build 8 adds custom category rename and archive, fixed debt interest, shared-person settlements, selective record reversals, food and savings reports, a Food widget shortcut and verification of a user-selected update APK. The installer handoff requires the GitHub asset digest, an exact package, the installed signer, the expected ABI, a higher code and Android's installation approval.
+
+### Remaining Build 8 work
+
+1. Owner provisioning and physical upgrade verification. Follow [SIGNING_GUIDE.md](SIGNING_GUIDE.md) to provision the protected environment, sign Builds 7 and 8 using the same certificate, and complete the [physical-device checklist](TESTING.md). The draft release workflow requires confirmation that the checklist passed.
+2. Complete screen and notification localization in English and Sinhala and verify typography and line wrapping with a fluent reviewer. The widget labels have both languages.
+3. Expand corrections to bill payments and historical category splits where recoverable. Historical category splits have no stored group ID, so avoid inferring links from similar amounts, notes or timestamps. Support built-in category management only after defining how protected meal and budget keys are preserved.
+4. Define and implement the remaining planning, savings, budget notification and widget requirements listed in [FEATURES.md](FEATURES.md). The debt interest field is a fixed agreed total, with no automatic rate accrual.
+
 ## Build 7 security and backup
 
 Build `1.0.0+7` adds app lock with a salted PIN verifier protected by Android Keystore, retry delays, auto-lock and Android 11+ strong biometric unlock. Protected notifications hide financial amounts. Schema version 6 adds receipt photos and a restore settings journal without rewriting existing financial rows. The backup format authenticates and encrypts the ledger, receipts, app appearance settings and reminder configurations. Restore requires user approval and checks the database before committing replacement rows. PIN and biometric settings stay on the device. Wallet name and type edits preserve balances and transaction references.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0+8 Android test build
+
+- Added custom category rename and archive, fixed agreed debt interest, and shared-person expense settlements.
+- Kept reversed refunds, debt repayments and shared settlements in history while correcting their financial effect.
+- Added wallet-filtered food totals, savings movement history and a six-month savings report.
+- Added the Food widget shortcut and an Android installer handoff for compatible APKs verified against the GitHub SHA-256 digest and the installed signing certificate.
+- Upgraded the database to schema 7 with backward-compatible Build 7 backup restore. Added a manually gated GitHub Release draft workflow.
+
 ## 1.0.0+7 Android test build
 
 - Added optional PIN and Android biometric app lock, configurable auto-lock and hidden notification amounts while app lock is enabled.

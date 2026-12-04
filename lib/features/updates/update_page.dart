@@ -7,7 +7,12 @@ import 'package:flutter/services.dart';
 const _channel = MethodChannel('moneytrack/updates');
 const _abis = {'armeabi-v7a': 1000, 'arm64-v8a': 2000};
 
-typedef AvailableUpdate = ({String tag, String asset, int code, String? digest});
+typedef AvailableUpdate = ({
+  String tag,
+  String asset,
+  int code,
+  String? digest,
+});
 
 AvailableUpdate? selectRelease(
   Map<String, Object?> release,
@@ -93,7 +98,9 @@ class _UpdatePageState extends State<UpdatePage> {
       if (response.statusCode != HttpStatus.ok) {
         throw const FormatException('Could not read GitHub releases');
       }
-      final body = await _releaseBody(response).timeout(const Duration(seconds: 12));
+      final body = await _releaseBody(
+        response,
+      ).timeout(const Duration(seconds: 12));
       final match = selectRelease(
         jsonDecode(body) as Map<String, Object?>,
         installed['code'] as int,
@@ -126,7 +133,10 @@ class _UpdatePageState extends State<UpdatePage> {
 
   Future<void> verify(AvailableUpdate release) async {
     if (release.digest == null) return;
-    setState(() { loading = true; verified = false; });
+    setState(() {
+      loading = true;
+      verified = false;
+    });
     try {
       if (await _channel.invokeMethod<bool>('installAllowed') != true) {
         if (!mounted) return;
@@ -134,10 +144,18 @@ class _UpdatePageState extends State<UpdatePage> {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Android installation permission'),
-            content: const Text('Allow MoneyTrack to open the Android installer for a verified update.'),
+            content: const Text(
+              'Allow MoneyTrack to open the Android installer for a verified update.',
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open settings')),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Open settings'),
+              ),
             ],
           ),
         );
@@ -165,10 +183,13 @@ class _UpdatePageState extends State<UpdatePage> {
       await _channel.invokeMethod<void>('launchInstaller');
       if (mounted) {
         verified = false;
-        message = 'Android installer opened. Confirm there to apply the update.';
+        message =
+            'Android installer opened. Confirm there to apply the update.';
       }
     } on PlatformException catch (error) {
-      if (mounted) message = error.message ?? 'Could not open the Android installer.';
+      if (mounted) {
+        message = error.message ?? 'Could not open the Android installer.';
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }

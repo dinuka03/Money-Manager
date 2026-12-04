@@ -18,7 +18,7 @@ The `android-signing` environment already requires repository-owner review and i
 
 - Environment secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` hold the encoded PKCS12 file and its password. Treat the encoded file like the key itself.
 - Environment variables `ANDROID_KEY_ALIAS` and `ANDROID_SIGNER_SHA256` hold the key alias and SHA-256 certificate fingerprint from `keytool -list -v`.
-- Tag the reviewed commit with `signing-test-5` for build 5. Approve the waiting `android-signing` job only after confirming the run references that commit and the reviewed `.github/workflows/android.yml`. The job checks the pinned certificate, package ID, architecture and expected ABI-specific version code before uploading test APKs.
+- For the upgrade baseline, review and tag Build 7 application commit `0090b59` as `signing-test-7`. Review and tag the verified Build 8 application commit as `signing-test-8`. Use lightweight tags and approve each waiting `android-signing` job only after confirming the source commit and reviewed `.github/workflows/android.yml`. The job checks the pinned certificate, package ID, architecture and expected ABI-specific version code before uploading test APKs.
 - Keep two encrypted backups in separate owner-controlled locations and store the recovery instructions and password separately. Periodically verify a backup against the saved fingerprint.
 
 Builds 1 and 2 used different debug keys. A fresh permanent key cannot upgrade either build in place. Preserve existing installations. To verify future upgrades, sign two increasing version codes with the same owner key, install the first on a test phone, enter mock records, then install the second using `adb install -r` and check those records.
@@ -28,7 +28,7 @@ Builds 1 and 2 used different debug keys. A fresh permanent key cannot upgrade e
 In PowerShell, from a private directory outside the repository, run the following with the installed JDK. Use a strong password and enter it at the prompt. Skip the generation command if you already have the dedicated owner PKCS12 file.
 
 ```powershell
-$moneyTrackKeytool = Join-Path $env:JAVA_HOME 'bin/keytool.exe'
+$moneyTrackKeytool = (Get-Command keytool.exe -ErrorAction Stop).Source
 & $moneyTrackKeytool -genkeypair -storetype PKCS12 -keystore moneytrack-release.p12 -alias moneytrack -keyalg RSA -keysize 3072 -validity 10000
 & $moneyTrackKeytool -list -v -keystore moneytrack-release.p12 -alias moneytrack
 ```
@@ -40,3 +40,12 @@ Copy the SHA-256 certificate fingerprint to `ANDROID_SIGNER_SHA256` and set `AND
 # After pasting directly into the Android signing environment and saving the secret
 Set-Clipboard -Value ' '
 ```
+
+## Build 8 release sequence
+
+1. Install the owner-signed Build 7 on a test phone or separate test profile. Use the same ABI for the Build 8 upgrade. Enter test wallet, expense, receipt, debt, bill and reminder records. Create an encrypted backup and record the expected totals.
+2. Verify both APKs with `apksigner verify --print-certs` and check the ABI and package with `aapt dump badging`. The owner certificate fingerprint must match on both builds. Confirm ARM64 codes 2007 → 2008 or ARM32 codes 1007 → 1008.
+3. Install the signed Build 8 using `adb install -r` on the same test installation. Compare records, balances, receipt, reminders and app-lock settings. Complete the device checklist before promoting the reviewed work to `main`. Keep existing installations and data.
+4. Once GitHub recognizes the draft workflow from the default branch, run Prepare owner-verified release draft from `develop` with the successful `signing-test-8` workflow run ID, release tag `v1.0.0+8` and the completed device verification checkbox. It checks the signed artifact manifest and produces a draft. Review its commit, APKs, release notes and verification evidence before publishing manually.
+
+The installed JDK on the project PC also has `keytool.exe` next to `java.exe`. If PowerShell cannot resolve it, substitute the full path to that installed executable.

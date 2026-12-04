@@ -82,6 +82,12 @@ jobs:
       - name: Create draft for manual release review
         shell: bash
         run: |
+          if git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG"; then
+            echo 'The release tag already exists. Review it before creating a draft.'
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
           gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
             --draft --target "$VERIFIED_RELEASE_SHA" --title "MoneyTrack $RELEASE_TAG" \
             --notes "Owner-signed APKs from verification run $SIGNING_RUN. Review device and upgrade evidence before publishing." \

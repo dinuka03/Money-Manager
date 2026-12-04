@@ -1,6 +1,6 @@
 # Database
 
-`moneytrack.db` is a SQLite database using schema version 6. Foreign keys are enabled per connection.
+`moneytrack.db` is a SQLite database using schema version 7. Foreign keys are enabled per connection.
 
 - `wallets` stores wallet ID, case-insensitively unique name, cash or bank type, and opening amount.
 - `entries` stores ID, source wallet, optional target wallet, type, integer amount, category, note and occurrence timestamp.
@@ -24,3 +24,5 @@ Build 4 creates `custom_categories`, `recurring_rules` and `personal_lists` in s
 Build 7 adds `receipts` and `backup_preferences` in the schema 5-to-6 migration. Each receipt is a JPEG BLOB tied to an existing entry and limited to 650,000 bytes. An entry deletion cascades to its receipt. Undo restores the entry and receipt together. Wallet edits preserve the wallet ID and opening amount.
 
 Backup format 1 encrypts a versioned, allowlisted record snapshot with AES-256-GCM and a key derived from the backup passphrase. Device credentials and app lock settings stay on the device. Restore authenticates the file before asking for replacement approval. Schema, foreign keys and linked financial totals are checked inside the transaction that replaces rows. A journal stores settings and reminder preferences until both are reapplied. If applying preferences is interrupted, open Encrypted backup and use Finish restore. The live database remains in Android app-private storage.
+
+Schema 7 adds custom category archive flags, debt interest terms and repayments, shared expense allocations and reimbursements, and reversal markers. The migration retains existing record IDs, wallets and attachments. An active shared allocation reserves part of the original expense against overlapping refunds. Its settlements credit the receiving wallet and reduce net expense in the settlement period. A reversal keeps the source record and excludes its effect from balances and reports. Principal repayments remain outside income and expenses. Paid interest enters income or expenses according to the debt direction. Backup format 2 includes the new tables and the restore path still accepts format 1.

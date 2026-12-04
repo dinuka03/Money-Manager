@@ -41,10 +41,20 @@ void main() {
     Map<String, Object?> withDigest(String digest) => {
       'tag_name': 'v1.0.0+8',
       'assets': [
-        {'name': 'MoneyTrack-arm64-v8a.apk', 'state': 'uploaded', 'digest': digest},
+        {
+          'name': 'MoneyTrack-arm64-v8a.apk',
+          'state': 'uploaded',
+          'digest': digest,
+        },
       ],
     };
-    expect(selectRelease(withDigest('sha256:$hash'), 2007, ['arm64-v8a'])?.digest, hash);
-    expect(selectRelease(withDigest('sha256:abc'), 2007, ['arm64-v8a'])?.digest, isNull);
+    expect(
+      selectRelease(withDigest('sha256:$hash'), 2007, ['arm64-v8a'])?.digest,
+      hash,
+    );
+    expect(
+      selectRelease(withDigest('sha256:abc'), 2007, ['arm64-v8a'])?.digest,
+      isNull,
+    );
   });
 }
