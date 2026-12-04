@@ -8,7 +8,8 @@
         android:label="MoneyTrack"
         android:allowBackup="false"
         android:name="${applicationName}"
-        android:icon="@drawable/moneytrack_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <receiver android:name=".ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

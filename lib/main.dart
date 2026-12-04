@@ -15,6 +15,7 @@ import 'features/savings/savings_page.dart';
 import 'features/organization/organization_page.dart';
 import 'features/organization/spending_report.dart';
 import 'features/updates/update_page.dart';
+import 'features/dashboard/dashboard_panels.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -372,13 +373,16 @@ class _DashboardState extends ConsumerState<Dashboard>
     );
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: tab == 0 ? MediaQuery.textScalerOf(context).scale(31) + 29 : null,
         title: tab == 0
             ? Semantics(
                 label: 'MoneyTrack, personal finance',
                 excludeSemantics: true,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('PERSONAL FINANCE', style: Theme.of(context).textTheme.labelSmall),
                     Text.rich(
                       TextSpan(
                         text: 'Money',
@@ -395,20 +399,17 @@ class _DashboardState extends ConsumerState<Dashboard>
                           ),
                         ],
                       ),
-                    ),
-                    Text(
-                      'PERSONAL FINANCE',
-                      style: Theme.of(context).textTheme.labelSmall,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
               )
             : Text(['Home', 'Wallets', 'Add', 'Reports', 'More'][tab]),
         actions: [
-          if (Platform.isAndroid)
+          if (Theme.of(context).platform == TargetPlatform.android)
             IconButton(
               tooltip: 'Reminders',
-              icon: const Icon(Icons.notifications_outlined),
+              icon: const Icon(Icons.notifications_outlined, color: Color(0xffeab308)),
               onPressed: openReminders,
             ),
           IconButton(
@@ -419,6 +420,7 @@ class _DashboardState extends ConsumerState<Dashboard>
         ],
       ),
       bottomNavigationBar: NavigationBar(
+        height: MediaQuery.textScalerOf(context).scale(12) > 16 ? 76 : 64,
         selectedIndex: tab,
         onDestinationSelected: (value) {
           if (value == 2) {
@@ -571,114 +573,42 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ],
             _ => <Widget>[
-              Card(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(child: Text('Total balance')),
-                          IconButton(
-                            tooltip: widget.hidden
-                                ? 'Show balance'
-                                : 'Hide balance',
-                            onPressed: widget.toggle,
-                            icon: Icon(
-                              widget.hidden
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        widget.hidden ? '••••' : lkr(balance),
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 20,
-                        runSpacing: 8,
-                        children: [
-                          Text('Income this month\n${lkr(data.income)}'),
-                          Text('Expenses this month\n${lkr(data.expense)}'),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (kind, label, icon, color) in [
-                    (
-                      EntryKind.income,
-                      'Income',
-                      Icons.south_west,
-                      const Color(0xff059669),
-                    ),
-                    (
-                      EntryKind.expense,
-                      'Expense',
-                      Icons.north_east,
-                      const Color(0xffdc2626),
-                    ),
-                    (
-                      EntryKind.transfer,
-                      'Transfer',
-                      Icons.swap_horiz,
-                      const Color(0xff2563eb),
-                    ),
-                    (
-                      null,
-                      'Savings',
-                      Icons.savings_outlined,
-                      const Color(0xffeab308),
-                    ),
-                  ])
-                    OutlinedButton.icon(
-                      onPressed: kind == null
-                          ? () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) => const SavingsPage(),
-                              ),
-                            )
-                          : () => entry(data.wallets, kind: kind),
-                      icon: Icon(icon, color: color),
-                      label: Text(
-                        label,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              if (Platform.isAndroid)
+              BalancePanel(balance: balance, income: data.income, expense: data.expense,
+                hidden: widget.hidden, toggle: widget.toggle),
+              QuickActions(actions: [
+                (label: 'Income', icon: Icons.add_rounded, color: const Color(0xff059669),
+                  onTap: () => entry(data.wallets, kind: EntryKind.income)),
+                (label: 'Expense', icon: Icons.remove_rounded, color: Theme.of(context).colorScheme.error,
+                  onTap: () => entry(data.wallets, kind: EntryKind.expense)),
+                (label: 'Transfer', icon: Icons.swap_horiz_rounded, color: const Color(0xff2563eb),
+                  onTap: () => entry(data.wallets, kind: EntryKind.transfer)),
+                (label: 'Savings', icon: Icons.savings_outlined, color: const Color(0xffeab308),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const SavingsPage()),
+                  )),
+              ]),
+              if (Theme.of(context).platform == TargetPlatform.android)
                 Card(
+                  color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xff352900) : const Color(0xfffff4cf),
                   child: ListTile(
-                    leading: const Icon(Icons.restaurant_outlined),
-                    title: Text(upcoming?.title ?? 'Meal reminders'),
+                    dense: true,
+                    leading: const ActionTileIcon(icon: Icons.restaurant_rounded, color: Color(0xffeab308)),
+                    title: Text(upcoming == null ? 'Meal reminders' : 'Next meal', style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      upcoming == null
-                          ? 'Manage your meal schedule'
-                          : '${MaterialLocalizations.of(context).formatMediumDate(upcoming.when)} · ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
+                      upcoming == null ? 'Manage your meal schedule'
+                        : '${upcoming.title} at ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
                     ),
+                    trailing: const Icon(Icons.chevron_right),
                     onTap: openReminders,
                   ),
                 ),
-              const Text('Expenses over the last seven days'),
+              Text('Expenses (last 7 days)', style: Theme.of(context).textTheme.titleSmall),
               chart,
-              const Text('Recent transactions'),
-              TextButton(
-                onPressed: () => openHistory(data.wallets),
-                child: const Text('View all transactions'),
-              ),
+              Row(children: [
+                Expanded(child: Text('Recent transactions', style: Theme.of(context).textTheme.titleSmall)),
+                TextButton(onPressed: () => openHistory(data.wallets), child: const Text('See all')),
+              ]),
               if (data.entries.isEmpty)
                 const Text('Your transactions will appear here.'),
               for (final row in data.entries)
@@ -704,10 +634,10 @@ class _DashboardState extends ConsumerState<Dashboard>
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 660),
               child: ListView.separated(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(tab == 0 ? 12 : 16),
                 itemCount: children.length,
                 itemBuilder: (_, index) => children[index],
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                separatorBuilder: (_, _) => SizedBox(height: tab == 0 ? 6 : 10),
               ),
             ),
           );
@@ -727,7 +657,7 @@ class WeeklyChart extends StatelessWidget {
     final now = DateTime.now();
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
           children: [
             for (final (index, amount) in amounts.indexed)
@@ -737,12 +667,12 @@ class WeeklyChart extends StatelessWidget {
                   child: Column(
                     children: [
                       SizedBox(
-                        height: 54,
+                        height: 44,
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: Container(
                             width: 12,
-                            height: 2 + 52 * amount / peak,
+                            height: 2 + 42 * amount / peak,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(6),
                               color: index.isEven
@@ -753,11 +683,11 @@ class WeeklyChart extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        DateTime(
+                        MaterialLocalizations.of(context).narrowWeekdays[DateTime(
                           now.year,
                           now.month,
                           now.day - 6 + index,
-                        ).day.toString(),
+                        ).weekday % 7],
                       ),
                     ],
                   ),

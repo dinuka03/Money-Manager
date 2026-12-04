@@ -55,6 +55,14 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+        env:
+          MONEYTRACK_SCREENSHOTS: ${{ runner.temp }}/moneytrack-dashboard
+          MONEYTRACK_SCREENSHOT_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTrack-dashboard-screenshots
+          path: ${{ runner.temp }}/moneytrack-dashboard/*.png
+          if-no-files-found: error
       - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '12266719'
@@ -68,6 +76,14 @@ jobs:
         run: bash gradlew :app:testDebugUnitTest
       - name: Verify APK signature
         run: '"${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-debug.apk'
+      - name: Verify packaged launcher resources
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          "$sdk/aapt" dump resources "$apk" > "$RUNNER_TEMP/moneytrack-resources.txt"
+          for resource in mipmap/ic_launcher mipmap/ic_launcher_round drawable/moneytrack_icon_foreground drawable/moneytrack_splash; do
+            grep -Fm 1 ":$resource" "$RUNNER_TEMP/moneytrack-resources.txt"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: MoneyTrack-Android-debug-test

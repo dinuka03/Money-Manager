@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
+import 'spending_calendar.dart';
 
 final _report = FutureProvider.autoDispose.family(
   (ref, DateTimeRange range) =>
@@ -56,7 +57,7 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                   },
                 ),
                 FilterChip(
-                  label: const Text('Daily spending'),
+                  label: const Text('Calendar and daily spending'),
                   selected: calendar,
                   onSelected: (value) => setState(() => calendar = value),
                 ),
@@ -77,8 +78,10 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                   ),
                   data: (data) {
                     final rows = calendar ? data.days : data.categories;
+                    final showGrid = calendar && range.start.year == range.end.year && range.start.month == range.end.month;
+                    final headerCount = showGrid ? 2 : 1;
                     return ListView.builder(
-                      itemCount: rows.length + 1,
+                      itemCount: rows.length + headerCount,
                       itemBuilder: (context, index) {
                         if (index == 0) {
                           return Card(
@@ -90,7 +93,10 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                             ),
                           );
                         }
-                        final row = rows[index - 1];
+                        if (showGrid && index == 1) {
+                          return SpendingCalendar(range: range, totals: {for (final row in data.days) DateTime.parse(row['day'] as String): row['total'] as int});
+                        }
+                        final row = rows[index - headerCount];
                         final label = calendar
                             ? format.formatMediumDate(
                                 DateTime.parse(row['day'] as String),
