@@ -1,5 +1,30 @@
 # Development status
 
+## Build 7 security and backup
+
+Build `1.0.0+7` adds app lock with a salted PIN verifier protected by Android Keystore, retry delays, auto-lock and Android 11+ strong biometric unlock. Protected notifications hide financial amounts. Schema version 6 adds receipt photos and a restore settings journal without rewriting existing financial rows. The backup format authenticates and encrypts the ledger, receipts, app appearance settings and reminder configurations. Restore requires user approval and checks the database before committing replacement rows. PIN and biometric settings stay on the device. Wallet name and type edits preserve balances and transaction references.
+
+[Android verification run 47374762709](https://github.com/dinuka03/Money-Manager/actions/runs/47374762709) passed on application commit `0090b59`. GitHub Actions enforced the package lockfile and Dart formatting, ran Flutter analysis, passed 32 Flutter tests and the seven-test Android JVM suite, verified the debug signature and launcher resources, built both optimized APKs and ran ARM64 size analysis. The Flutter tests include schema 5-to-6 migration, backup round-trip, invalid restore rollback, receipt undo, wallet editing and input validation. The JVM tests cover backup corruption and passphrase rejection and PIN retry delay.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Universal debug | 7 | 146,478,735 | 146.48 |
+| Optimized ARM64 | 2007 | 9,077,460 | 9.08 |
+| Optimized ARM32 | 1007 | 8,609,262 | 8.61 |
+
+Downloaded artifacts matched GitHub’s checksums. All APKs identify as `com.dinuka03.moneytrack` and match the approved adaptive icon’s visible pixels. The four Light and Deep Dark renders at normal and large text sizes are byte-identical to Build 6. The optimized APKs are unsigned. The debug APK passed APK Signature Scheme v2 verification with certificate SHA-256 `c9e46d6378e0b051162470d06f9e5e55272df7d84266876690121faed712c0bf`. Its certificate differs from Build 6, so Android will reject an in-place update over Build 6’s debug APK. ADB showed no connected device. The protected signing environment still needs all four owner signing inputs.
+
+[Debug APK ZIP](https://github.com/dinuka03/Money-Manager/actions/runs/47374762709/artifacts/15859809176) · [Optimized unsigned APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47374762709/artifacts/15860703467) · [Light and Deep Dark renders](https://github.com/dinuka03/Money-Manager/actions/runs/47374762709/artifacts/15861955427) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47374762709/artifacts/15860877455)
+
+The backup limit is 24 MiB of serialized data, including encoded receipts. Physical-device lock, picker and restore behavior, upgrade behavior, startup, RAM and battery consumption remain unmeasured.
+
+### Remaining Build 7 work
+
+1. Run the phone checks in [TESTING.md](TESTING.md), including biometrics, lock timing, reminder privacy, photo selection, wrong-passphrase and corrupted-file handling, and interrupted restore recovery. Verify a populated Build 6 installation with a same-certificate upgrade once owner signing is ready. Keep existing test installations and their records.
+2. Add category rename and archive with stable historical references. Define separate debt principal and interest amounts, model shared-person settlements independently of spending, and reverse linked transactions and their accounting effects atomically. Extend the food and savings reports and test their totals against the ledger.
+3. Add complete English and Sinhala strings, test both languages at large text sizes in both themes, and finish the widget requirements beyond the current shortcuts.
+4. Implement update integrity and signing checks before opening Android’s installer. Test package, SHA-256, certificate, ABI and increasing version code checks and confirm installation preserves records. Use the owner-controlled signing environment from [SIGNING_GUIDE.md](SIGNING_GUIDE.md).
+
 Development is on `develop`. The Flutter Android scaffold was generated in [bootstrap run 47343701264](https://github.com/dinuka03/Money-Manager/actions/runs/47343701264) and committed as `29f3cca`. The first Android verification run passed dependency resolution and formatting, then failed analysis. Follow-up work resolved the source symbol collision and added SQLite and widget tests.
 
 Run `47345243941` passed formatting and static analysis, then exposed an incompatibility between the SQLite FFI adapter and its transitive SQLite dependency. Run `47345671795` passed all six tests with a compatible SQLite dependency and found the runner lacked `sdkmanager` on its `PATH`. The budget migration milestone adds an explicit SDK setup step. Use the committed lockfile for regular builds.
@@ -89,12 +114,6 @@ ARM64 grew 48,244 bytes and ARM32 grew 55,604 bytes compared with Build 5. Insta
 
 ## Continuation
 
-The protected signing environment has owner review and a signing-test tag restriction. It still needs the owner’s PKCS12 inputs documented in [Signing](SIGNING_GUIDE.md). After provisioning, review the verified Build 5 workflow and approve a `signing-test-5` run. Confirm both certificate fingerprints, package identity and version codes before using the signed artifacts for device tests.
+Use the [remaining Build 7 work](#remaining-build-7-work) list and the [feature checklist](FEATURES.md) for implementation. Physical-device verification should still cover due-date notifications, meal actions, quick access, reminder reboot and time-zone reconciliation, exact alarm permissions, and opening PDF and Excel exports.
 
-Next financial work includes wallet edits, category rename and archive, receipt attachments, richer food and savings reports, and corrections or reversals for linked finance workflows. The current split workflow allocates an expense to categories in one wallet. Shared-person settlement and interest accounting remain pending. Test due-date notifications, PDF and Excel opening, compressed APK installation and same-certificate upgrades on a phone before publishing. Full Sinhala localization, app locking and encrypted backup with validated restore remain pending.
-
-1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
-2. Verify the reminder scheduler, meal actions and quick access notification on hardware. Cover reboot, clock and time-zone changes, permission changes, Doze and force-stop. Follow up with Android home-screen widgets and any OEM-specific issues found during testing.
-3. Add category management, then model savings reservations, debt principal and refunds explicitly so they preserve net assets and affect reports only where intended. Add upgrade fixtures and accounting tests before adding the corresponding UI.
-4. Add localization, backup and restore, app locking, reports and remaining features from the [feature checklist](FEATURES.md).
-5. Configure the owner’s signing identity and verify an in-place upgrade before opening a release PR to `main`. Follow the [signing guide](SIGNING_GUIDE.md) and [update guide](UPDATE_GUIDE.md).
+The protected signing environment uses owner approval and signing-test tags. Follow the [signing guide](SIGNING_GUIDE.md) for owner provisioning, workflow review and testing two increasing version codes signed with the same certificate. Verify package, ABI and certificate on both artifacts before testing installation. Review the [update guide](UPDATE_GUIDE.md) before opening a production release PR to `main`.
