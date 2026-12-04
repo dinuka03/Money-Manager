@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'features/ledger/history_page.dart';
 import 'features/ledger/ledger.dart';
 import 'features/ledger/money.dart';
 
@@ -151,6 +152,12 @@ class Dashboard extends ConsumerStatefulWidget {
 
 class _DashboardState extends ConsumerState<Dashboard> {
   int tab = 0;
+
+  void openHistory(List<LedgerRow> wallets) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => HistoryPage(wallets: wallets)),
+    );
+  }
 
   Future<bool> save(Future<void> Function(Ledger) action) async {
     try {
@@ -346,6 +353,12 @@ class _DashboardState extends ConsumerState<Dashboard> {
             4 => <Widget>[
               Card(
                 child: ListTile(
+                  title: const Text('Transaction history'),
+                  onTap: () => openHistory(data.wallets),
+                ),
+              ),
+              Card(
+                child: ListTile(
                   title: const Text('Settings'),
                   onTap: () => widget.settings(context),
                 ),
@@ -401,6 +414,10 @@ class _DashboardState extends ConsumerState<Dashboard> {
               const Text('Expenses over the last seven days'),
               chart,
               const Text('Recent transactions'),
+              TextButton(
+                onPressed: () => openHistory(data.wallets),
+                child: const Text('View all transactions'),
+              ),
               if (data.entries.isEmpty)
                 const Text('Your transactions will appear here.'),
               for (final row in data.entries)

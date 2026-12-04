@@ -5,6 +5,26 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   sqfliteFfiInit();
 
+  test('history pagination separates entries sharing the same timestamp', () async {
+    final ledger = Ledger(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
+    addTearDown(ledger.dispose);
+    await ledger.addWallet('Cash', 'Cash', 0);
+    final wallet = (await ledger.snapshot()).wallets.single['id'] as int;
+    final date = DateTime(2026, 1, 1);
+    for (var index = 0; index < 65; index++) {
+      await ledger.saveEntry(kind: EntryKind.expense, wallet: wallet, amount: 100,
+        category: 'Food and Drinks', note: index.isEven ? 'Lunch' : 'Dinner', date: date);
+    }
+    final start = await ledger.history(search: 'lunch', wallet: wallet);
+    expect(start, hasLength(entryPageSize + 1));
+    final cursor = start[entryPageSize - 1];
+    final end = await ledger.history(search: 'lunch', wallet: wallet,
+      before: (occurred: cursor['occurred'] as int, id: cursor['id'] as int));
+    expect(end, hasLength(3));
+    expect(end.first['id'], start.last['id']);
+    expect(await ledger.history(from: DateTime(2026, 1, 2)), isEmpty);
+  });
+
   test(
     'transfers preserve net balance and never inflate income or expenses',
     () async {

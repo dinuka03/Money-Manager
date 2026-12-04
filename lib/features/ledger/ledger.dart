@@ -6,6 +6,9 @@ import 'money.dart';
 enum EntryKind { income, expense, transfer }
 
 typedef LedgerRow = Map<String, Object?>;
+typedef EntryCursor = ({int occurred, int id});
+
+const entryPageSize = 30;
 
 const expenseCategories = [
   'Food and Drinks',
@@ -156,6 +159,42 @@ class Ledger {
 
   Future<void> restore(LedgerRow row) async {
     await (await _database).insert('entries', row);
+  }
+
+  Future<List<LedgerRow>> history({
+    EntryCursor? before,
+    EntryKind? kind,
+    int? wallet,
+    DateTime? from,
+    DateTime? until,
+    String search = '',
+  }) async {
+    final query = search.trim();
+    final clauses = [
+      if (before != null) '(occurred < ? OR (occurred = ? AND id < ?))',
+      if (kind != null) 'kind = ?',
+      if (wallet != null) '(wallet = ? OR target = ?)',
+      if (from != null) 'occurred >= ?',
+      if (until != null) 'occurred < ?',
+      if (query.isNotEmpty)
+        '(instr(lower(category), lower(?)) > 0 OR '
+            'instr(lower(note), lower(?)) > 0)',
+    ];
+    final arguments = [
+      if (before != null) ...[before.occurred, before.occurred, before.id],
+      if (kind != null) kind.name,
+      if (wallet != null) ...[wallet, wallet],
+      if (from != null) from.millisecondsSinceEpoch,
+      if (until != null) until.millisecondsSinceEpoch,
+      if (query.isNotEmpty) ...[query, query],
+    ];
+    return (await _database).query(
+      'entries',
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: arguments,
+      orderBy: 'occurred DESC, id DESC',
+      limit: entryPageSize + 1,
+    );
   }
 
   Future<
