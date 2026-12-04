@@ -13,14 +13,21 @@ const mealCategories = {
 
 final remindersProvider = FutureProvider.autoDispose((ref) async {
   if (!Platform.isAndroid) return <String, Object?>{};
-  return await reminderChannel.invokeMapMethod<String, Object?>('state') ?? {};
+  final data = await reminderChannel.invokeMapMethod<String, Object?>('state');
+  return data ?? <String, Object?>{};
 });
 
-({String title, DateTime when})? nextMealReminder(Map<String, Object?>? data, DateTime now) {
+({String title, DateTime when})? nextMealReminder(
+  Map<String, Object?>? data,
+  DateTime now,
+) {
   ({String title, DateTime when})? next;
   final reminders = data?['reminders'] as List? ?? [];
   for (final row in reminders.cast<Map<Object?, Object?>>()) {
-    if (!mealCategories.containsKey('meal:${row['id']}') || row['enabled'] != true) continue;
+    if (!mealCategories.containsKey('meal:${row['id']}') ||
+        row['enabled'] != true) {
+      continue;
+    }
     final time = DateTime.fromMillisecondsSinceEpoch(row['next'] as int? ?? 0);
     if (time.isAfter(now) && (next == null || time.isBefore(next.when))) {
       next = (title: row['title'] as String, when: time);

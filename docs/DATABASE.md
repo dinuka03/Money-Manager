@@ -10,3 +10,5 @@
 An opening balance does not enter income totals. A transfer is one row that debits the source and credits the target. Income and expense reports sum only their respective entry types. All amounts are integer hundredths of a rupee. The dashboard reads its snapshot inside a transaction and limits recent entries to 20.
 
 Schema version 2 creates the budgets table during an upgrade from version 1. It leaves wallet and entry rows intact. The migration test opens a populated version 1 fixture through the current schema and checks the preserved ledger and newly added budget behavior.
+
+Build 2 keeps schema version 2. Meal reports use the three existing Breakfast, Lunch and Dinner expense categories. Reminder schedules and visibility preferences are stored separately in Android app-private preferences. A notification action opens a transaction form, and the ledger changes only when the user saves the form.

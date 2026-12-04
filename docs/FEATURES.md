@@ -15,7 +15,14 @@
 
 - Wallet management after creation, editable categories, recurring entries, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
 - Savings goals, emergency fund, budget notifications and monthly budget comparisons.
-- Meals, alarms, notifications and actions, privacy settings for notifications, and home screen widgets.
+- Hardware verification of reminder delivery, scheduling and actions. Home screen widgets are pending.
 - Date-range, category, wallet, food, calendar and savings reports, as well as PDF and spreadsheet export.
 - Shopping, wishlist, bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection.
 - Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update checks, production signing and release.
+
+## Build 2 implementation under verification
+
+- Breakfast at 09:00, lunch at 13:00, dinner at 19:00, expense logging at 21:00 and the financial summary at 22:00. Users can create reminders and edit their time, weekdays, enabled state, sound and vibration.
+- Android permissions and exact alarm settings, inexact fallback, clock/time-zone and reboot reconciliation, stable alarm identities, Snooze for 10 minutes, Done, Skip and meal-prefilled expense entry.
+- Weekly and monthly meal expense totals and filtered meal history.
+- Optional quick access notification with income and expense shortcuts, privacy settings shared with the financial summary, and balance, daily expenses and budget remaining when amounts are enabled.

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
+import '../reminders/reminder_bridge.dart';
 import 'budget.dart';
 
 final _usageProvider = FutureProvider.autoDispose(
@@ -20,6 +21,7 @@ class BudgetsPage extends ConsumerWidget {
     try {
       await modify(ref.read(ledgerProvider));
       if (context.mounted) ref.invalidate(_usageProvider);
+      await refreshQuickNotification();
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -17,25 +17,43 @@ class MealReport extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Meal expense report')),
-    body: ref.watch(_mealTotals).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(child: TextButton(
-        onPressed: () => ref.invalidate(_mealTotals),
-        child: const Text('Could not load the report. Retry'),
-      )),
-      data: (rows) {
-        final totals = {for (final row in rows) row['category']: row};
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          for (final category in trackedMeals) Card(child: ListTile(
-            title: Text(category.split(' / ').last),
-            subtitle: Text('This week ${lkr(totals[category]?['week'] as int? ?? 0)}\n'
-              'This month ${lkr(totals[category]?['month'] as int? ?? 0)}'),
-          )),
-          OutlinedButton(onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => HistoryPage(wallets: wallets, mealsOnly: true)),
-          ), child: const Text('Meal expense history')),
-        ]);
-      },
-    ),
+    body: ref
+        .watch(_mealTotals)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: TextButton(
+              onPressed: () => ref.invalidate(_mealTotals),
+              child: const Text('Could not load the report. Retry'),
+            ),
+          ),
+          data: (rows) {
+            final totals = {for (final row in rows) row['category']: row};
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                for (final category in trackedMeals)
+                  Card(
+                    child: ListTile(
+                      title: Text(category.split(' / ').last),
+                      subtitle: Text(
+                        'This week ${lkr(totals[category]?['week'] as int? ?? 0)}\n'
+                        'This month ${lkr(totals[category]?['month'] as int? ?? 0)}',
+                      ),
+                    ),
+                  ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          HistoryPage(wallets: wallets, mealsOnly: true),
+                    ),
+                  ),
+                  child: const Text('Meal expense history'),
+                ),
+              ],
+            );
+          },
+        ),
   );
 }

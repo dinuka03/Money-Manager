@@ -62,73 +62,97 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Reminders')),
-    body: ref.watch(remindersProvider).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => Center(
-        child: TextButton(
-          onPressed: () => ref.invalidate(remindersProvider),
-          child: const Text('Could not load reminders. Retry'),
+    body: ref
+        .watch(remindersProvider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: TextButton(
+              onPressed: () => ref.invalidate(remindersProvider),
+              child: const Text('Could not load reminders. Retry'),
+            ),
+          ),
+          data: (data) {
+            final quick = data['quick'] == true;
+            final hidden = data['hideAmounts'] != false;
+            final canNotify = data['notifications'] == true;
+            final exact = data['exact'] == true;
+            final rows = (data['reminders'] as List? ?? [])
+                .cast<Map<Object?, Object?>>();
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                ListTile(
+                  title: const Text('Android notifications'),
+                  subtitle: Text(
+                    canNotify
+                        ? 'Allowed'
+                        : 'Allow notifications to receive reminders',
+                  ),
+                  trailing: TextButton(
+                    onPressed: saving ? null : () => call('notifications'),
+                    child: const Text('Manage'),
+                  ),
+                ),
+                if (!exact)
+                  ListTile(
+                    title: const Text('Precise timing'),
+                    subtitle: const Text(
+                      'Android may delay reminders without alarm access.',
+                    ),
+                    trailing: TextButton(
+                      onPressed: saving ? null : () => call('exact'),
+                      child: const Text('Manage'),
+                    ),
+                  ),
+                SwitchListTile(
+                  title: const Text('Quick access notification'),
+                  value: quick,
+                  onChanged: saving
+                      ? null
+                      : (enabled) => call('quick', {
+                          'enabled': enabled,
+                          'hideAmounts': hidden,
+                        }),
+                ),
+                SwitchListTile(
+                  title: const Text('Hide amounts in notifications'),
+                  subtitle: const Text(
+                    'Applies to quick access and the daily summary.',
+                  ),
+                  value: hidden,
+                  onChanged: saving
+                      ? null
+                      : (hide) => call('quick', {
+                          'enabled': quick,
+                          'hideAmounts': hide,
+                        }),
+                ),
+                const Divider(),
+                FilledButton.icon(
+                  onPressed: saving ? null : () => edit(),
+                  icon: const Icon(Icons.add_alarm),
+                  label: const Text('New reminder'),
+                ),
+                for (final row in rows)
+                  ListTile(
+                    title: Text(row['title'] as String),
+                    subtitle: Text(
+                      '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? 'Daily' : 'Selected days'}',
+                    ),
+                    onTap: saving ? null : () => edit(row),
+                    trailing: Switch(
+                      value: row['enabled'] == true,
+                      onChanged: saving
+                          ? null
+                          : (enabled) =>
+                                call('save', {...row, 'enabled': enabled}),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
-      ),
-      data: (data) {
-        final quick = data['quick'] == true;
-        final hidden = data['hideAmounts'] != false;
-        final canNotify = data['notifications'] == true;
-        final exact = data['exact'] == true;
-        final rows = (data['reminders'] as List? ?? []).cast<Map<Object?, Object?>>();
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            ListTile(
-              title: const Text('Android notifications'),
-              subtitle: Text(canNotify ? 'Allowed' : 'Allow notifications to receive reminders'),
-              trailing: TextButton(
-                onPressed: saving ? null : () => call('notifications'),
-                child: const Text('Manage'),
-              ),
-            ),
-            if (!exact)
-              ListTile(
-                title: const Text('Precise timing'),
-                subtitle: const Text('Android may delay reminders without alarm access.'),
-                trailing: TextButton(
-                  onPressed: saving ? null : () => call('exact'),
-                  child: const Text('Manage'),
-                ),
-              ),
-            SwitchListTile(
-              title: const Text('Quick access notification'),
-              value: quick,
-              onChanged: saving ? null : (enabled) => call('quick', {'enabled': enabled, 'hideAmounts': hidden}),
-            ),
-            SwitchListTile(
-              title: const Text('Hide amounts in notifications'),
-              subtitle: const Text('Applies to quick access and the daily summary.'),
-              value: hidden,
-              onChanged: saving ? null : (hide) => call('quick', {'enabled': quick, 'hideAmounts': hide}),
-            ),
-            const Divider(),
-            FilledButton.icon(
-              onPressed: saving ? null : () => edit(),
-              icon: const Icon(Icons.add_alarm),
-              label: const Text('New reminder'),
-            ),
-            for (final row in rows)
-              ListTile(
-                title: Text(row['title'] as String),
-                subtitle: Text(
-                  '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? 'Daily' : 'Selected days'}',
-                ),
-                onTap: saving ? null : () => edit(row),
-                trailing: Switch(
-                  value: row['enabled'] == true,
-                  onChanged: saving ? null : (enabled) => call('save', {...row, 'enabled': enabled}),
-                ),
-              ),
-          ],
-        );
-      },
-    ),
   );
 }
 
@@ -164,12 +188,16 @@ class _ReminderFormState extends State<_ReminderForm> {
               initialValue: title,
               decoration: const InputDecoration(labelText: 'Name'),
               maxLength: 60,
-              validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Enter a name' : null,
               onSaved: (value) => title = value!.trim(),
             ),
             OutlinedButton.icon(
               onPressed: () async {
-                final picked = await showTimePicker(context: context, initialTime: time);
+                final picked = await showTimePicker(
+                  context: context,
+                  initialTime: time,
+                );
                 if (picked != null && mounted) {
                   setState(() => minute = picked.hour * 60 + picked.minute);
                 }
@@ -180,7 +208,15 @@ class _ReminderFormState extends State<_ReminderForm> {
             Wrap(
               spacing: 6,
               children: [
-                for (final (index, label) in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexed)
+                for (final (index, label) in [
+                  'Mon',
+                  'Tue',
+                  'Wed',
+                  'Thu',
+                  'Fri',
+                  'Sat',
+                  'Sun',
+                ].indexed)
                   FilterChip(
                     label: Text(label),
                     selected: (days & (1 << index)) != 0,
@@ -188,27 +224,40 @@ class _ReminderFormState extends State<_ReminderForm> {
                   ),
               ],
             ),
-            SwitchListTile(title: const Text('Sound'), value: sound, onChanged: (value) => setState(() => sound = value)),
-            SwitchListTile(title: const Text('Vibration'), value: vibration, onChanged: (value) => setState(() => vibration = value)),
+            SwitchListTile(
+              title: const Text('Sound'),
+              value: sound,
+              onChanged: (value) => setState(() => sound = value),
+            ),
+            SwitchListTile(
+              title: const Text('Vibration'),
+              value: vibration,
+              onChanged: (value) => setState(() => vibration = value),
+            ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
-          onPressed: days == 0 ? null : () {
-            if (!form.currentState!.validate()) return;
-            form.currentState!.save();
-            Navigator.pop(context, {
-              'id': widget.row?['id'] ?? 0,
-              'title': title,
-              'minute': minute,
-              'days': days,
-              'enabled': widget.row?['enabled'] != false,
-              'sound': sound,
-              'vibration': vibration,
-            });
-          },
+          onPressed: days == 0
+              ? null
+              : () {
+                  if (!form.currentState!.validate()) return;
+                  form.currentState!.save();
+                  Navigator.pop(context, {
+                    'id': widget.row?['id'] ?? 0,
+                    'title': title,
+                    'minute': minute,
+                    'days': days,
+                    'enabled': widget.row?['enabled'] != false,
+                    'sound': sound,
+                    'vibration': vibration,
+                  });
+                },
           child: const Text('Save'),
         ),
       ],

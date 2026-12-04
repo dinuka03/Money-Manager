@@ -12,6 +12,8 @@ Run `47345243941` passed formatting and static analysis, then exposed an incompa
 
 ## Continuation
 
+Build 2 is under verification on `develop`. It adds the native reminder scheduler, five default reminders, a reminder settings screen, notification actions, a meal report and an optional quick access notification. The application ID remains `com.dinuka03.moneytrack` and the database remains at schema version 2.
+
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
 2. Add category management, then model savings reservations, debt principal and refunds explicitly so they preserve net assets and affect reports only where intended. Add upgrade fixtures and accounting tests before adding the corresponding UI.
 3. Build the persisted reminder scheduler with stable alarm IDs and permission-aware delivery. Add meal actions, then widgets and quick access notifications. Verify reboot, time changes and force-stop on hardware.

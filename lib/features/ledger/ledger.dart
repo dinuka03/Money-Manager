@@ -10,7 +10,11 @@ typedef LedgerRow = Map<String, Object?>;
 typedef EntryCursor = ({int occurred, int id});
 
 const entryPageSize = 30;
-const trackedMeals = ['Food and Drinks / Breakfast', 'Food and Drinks / Lunch', 'Food and Drinks / Dinner'];
+const trackedMeals = [
+  'Food and Drinks / Breakfast',
+  'Food and Drinks / Lunch',
+  'Food and Drinks / Dinner',
+];
 
 const expenseCategories = [
   'Food and Drinks',
@@ -254,7 +258,10 @@ class Ledger {
     final query = search.trim();
     final clauses = [
       if (before != null) '(occurred < ? OR (occurred = ? AND id < ?))',
-      if (mealsOnly) "kind = 'expense' AND category IN (?, ?, ?)" else if (kind != null) 'kind = ?',
+      if (mealsOnly)
+        "kind = 'expense' AND category IN (?, ?, ?)"
+      else if (kind != null)
+        'kind = ?',
       if (wallet != null) '(wallet = ? OR target = ?)',
       if (from != null) 'occurred >= ?',
       if (until != null) 'occurred < ?',
@@ -283,16 +290,25 @@ class Ledger {
     final week = budgetWindow(BudgetPeriod.weekly, now);
     final month = budgetWindow(BudgetPeriod.monthly, now);
     final first = week.start.isBefore(month.start) ? week.start : month.start;
-    return (await _database).rawQuery('''
+    return (await _database).rawQuery(
+      '''
       SELECT category,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS week,
         SUM(CASE WHEN occurred >= ? AND occurred < ? THEN amount ELSE 0 END) AS month
       FROM entries WHERE kind = 'expense' AND category IN (?, ?, ?)
         AND occurred >= ? AND occurred <= ?
       GROUP BY category
-    ''', [week.start.millisecondsSinceEpoch, week.end.millisecondsSinceEpoch,
-      month.start.millisecondsSinceEpoch, month.end.millisecondsSinceEpoch,
-      ...trackedMeals, first.millisecondsSinceEpoch, now.millisecondsSinceEpoch]);
+    ''',
+      [
+        week.start.millisecondsSinceEpoch,
+        week.end.millisecondsSinceEpoch,
+        month.start.millisecondsSinceEpoch,
+        month.end.millisecondsSinceEpoch,
+        ...trackedMeals,
+        first.millisecondsSinceEpoch,
+        now.millisecondsSinceEpoch,
+      ],
+    );
   }
 
   Future<

@@ -79,7 +79,9 @@ internal class Reminders(context: Context) {
     }
 
     fun quick(enabled: Boolean, hideAmounts: Boolean) {
+        val privacyChanged = store.getBoolean("hideAmounts", true) != hideAmounts
         check(store.edit().putBoolean("quick", enabled).putBoolean("hideAmounts", hideAmounts).commit())
+        if (privacyChanged) notifications.cancel(5)
         refreshQuick()
     }
 
@@ -149,6 +151,7 @@ internal class Reminders(context: Context) {
                 check(store.edit().remove("snooze:$id").putLong("shown:$id", occurrence).commit())
                 schedule(row)
                 if (canNotify) post(row, occurrence)
+                refreshQuick()
             }
             "snooze", "done", "skip" -> {
                 if (store.getLong("shown:$id", 0L) != occurrence) return
@@ -181,7 +184,7 @@ internal class Reminders(context: Context) {
     }
 
     private fun action(label: String, pending: PendingIntent): Notification.Action =
-        Notification.Action.Builder(null as android.graphics.drawable.Icon?, label, pending).build()
+        Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(app, android.R.drawable.ic_popup_reminder), label, pending).build()
 
     private fun post(row: JSONObject, occurrence: Long) {
         val id = row.getInt("id")

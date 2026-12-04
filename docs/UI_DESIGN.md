@@ -1,6 +1,6 @@
 # UI design
 
-Home presents the MoneyTrack header and Settings, total balance and visibility toggle, monthly totals, quick actions, weekly expenses and recent transactions. Savings and the meal card depend on their feature implementations. The bottom destinations are Home, Wallets, Add, Reports and More.
+Home presents the MoneyTrack header with Reminders and Settings, total balance and visibility toggle, monthly totals, quick actions, the upcoming meal card, weekly expenses and recent transactions. Savings is pending. The bottom destinations are Home, Wallets, Add, Reports and More. Reports includes meal totals and meal expense history.
 
 | Role | Light | Dark |
 | --- | --- | --- |

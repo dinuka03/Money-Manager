@@ -97,7 +97,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     final names = {for (final row in widget.wallets) row['id']: row['name']};
     final dates = range;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.mealsOnly ? 'Meal expense history' : 'Transaction history')),
+      appBar: AppBar(
+        title: Text(
+          widget.mealsOnly ? 'Meal expense history' : 'Transaction history',
+        ),
+      ),
       body: Column(
         children: [
           Padding(
@@ -123,20 +127,21 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                if (!widget.mealsOnly) DropdownButton<EntryKind>(
-                  value: kind,
-                  items: [
-                    const DropdownMenuItem(child: Text('All types')),
-                    for (final value in EntryKind.values)
-                      DropdownMenuItem(value: value, child: Text(value.name)),
-                  ],
-                  onChanged: loading
-                      ? null
-                      : (value) {
-                          setState(() => kind = value);
-                          load(reset: true);
-                        },
-                ),
+                if (!widget.mealsOnly)
+                  DropdownButton<EntryKind>(
+                    value: kind,
+                    items: [
+                      const DropdownMenuItem(child: Text('All types')),
+                      for (final value in EntryKind.values)
+                        DropdownMenuItem(value: value, child: Text(value.name)),
+                    ],
+                    onChanged: loading
+                        ? null
+                        : (value) {
+                            setState(() => kind = value);
+                            load(reset: true);
+                          },
+                  ),
                 const SizedBox(width: 16),
                 DropdownButton<int>(
                   value: wallet,

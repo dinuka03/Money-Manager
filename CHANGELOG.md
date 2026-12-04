@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0+2 Android test build
+
+- Added Android reminder scheduling, notification permissions and actions, meal expense entry, history and reports.
+- Added an optional quick access notification with financial amount privacy controls.
+
 ## 1.0.0+1 under development
 
 - Generated the official Flutter Android scaffold in GitHub Actions.
