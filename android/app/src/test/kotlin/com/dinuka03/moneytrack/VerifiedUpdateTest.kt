@@ -16,6 +16,7 @@ class VerifiedUpdateTest {
         assertFalse(matches(name = "com.example.other"))
         assertFalse(matches(code = 2009))
         assertFalse(matches(installed = 2008))
+        assertFalse(matches(installed = 1007))
         assertFalse(matches(signers = setOf("other-cert")))
         assertFalse(matches(signers = emptySet()))
         assertFalse(matches(abis = setOf(abi, "armeabi-v7a")))

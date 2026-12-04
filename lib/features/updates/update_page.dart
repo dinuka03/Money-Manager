@@ -36,7 +36,7 @@ AvailableUpdate? selectRelease(
       if (item['name'] != asset || item['state'] != 'uploaded') continue;
       final value = item['digest'];
       final digest = value is String
-          ? RegExp(r'^sha256:([a-f0-9]{64})$').firstMatch(value)?[1]
+          ? RegExp(r'^sha256:([a-f0-9]{64})$').firstMatch(value)?.group(1)
           : null;
       return (tag: tag, asset: asset, code: base + offset, digest: digest);
     }

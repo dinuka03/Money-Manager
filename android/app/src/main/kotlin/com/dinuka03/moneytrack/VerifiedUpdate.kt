@@ -30,7 +30,8 @@ internal fun updateMatches(
     archiveSigners: Set<String>,
     archiveAbis: Set<String>,
 ): Boolean = archivePackage == expectedPackage && archiveCode == expectedCode &&
-    archiveCode > installedCode && installedSigners.isNotEmpty() &&
+    archiveCode > installedCode && (installedCode < 1000 || archiveCode / 1000 == installedCode / 1000) &&
+    installedSigners.isNotEmpty() &&
     installedSigners == archiveSigners && archiveAbis == setOf(expectedAbi)
 
 internal class VerifiedUpdate(private val activity: Activity, private val unlocked: () -> Boolean) {
