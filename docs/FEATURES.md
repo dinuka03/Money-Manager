@@ -13,11 +13,11 @@
 
 ## Pending
 
-- Wallet management after creation, category rename and archive, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
+- Wallet management after creation, category rename and archive, receipt attachments, planning, limits and no-spend days.
 - Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
-- Wallet, food and savings report expansions, PDF and Excel export.
-- Bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries.
+- Food and savings report expansions.
+- Daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries and bill payments.
 - Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update installation, production signing and release.
 
 ## Verified in Android test build 2
@@ -46,3 +46,11 @@
 - Refined dashboard based on the approved reference, with compact normal-size controls and larger-text reflow.
 - In-range monthly spending calendar and daily amounts in the spending report.
 - Android home-screen shortcuts for opening MoneyTrack and entering income or expenses. The widget displays no ledger amounts and uses no periodic background updates.
+
+## Build 6 implementation
+
+- Separate debt principal and repayments for borrowed and lent money. The Debts screen shows outstanding amounts and repayment history.
+- Linked partial or full expense refunds from history, with an original-amount cap and same-wallet credit.
+- Atomic category splits against an explicit expense total. Categorized lines appear in transaction history.
+- One-time bills and weekly or monthly bills and subscriptions, with recorded occurrence payments and a configurable Android payment-due reminder.
+- Wallet-filtered net spending reports, highest net expense category, and user-selected PDF and Excel file exports on Android.

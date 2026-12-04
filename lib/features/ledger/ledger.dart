@@ -102,7 +102,7 @@ class Ledger {
           if (from < 2) await _createBudgets(db);
           if (from < 3) await _createSavings(db);
           if (from < 4) await _createOrganization(db);
-          if (from < 5) await this._createFinance(db);
+          if (from < 5) await _createFinance(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -125,7 +125,7 @@ class Ledger {
           await _createBudgets(db);
           await _createSavings(db);
           await _createOrganization(db);
-          await this._createFinance(db);
+          await _createFinance(db);
         },
       ),
     );
@@ -282,7 +282,11 @@ class Ledger {
     final start = DateTime(from.year, from.month, from.day);
     final end = DateTime(through.year, through.month, through.day + 1);
     if (!end.isAfter(start)) throw ArgumentError('Invalid date range');
-    final bounds = [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch, ?wallet];
+    final bounds = [
+      start.millisecondsSinceEpoch,
+      end.millisecondsSinceEpoch,
+      ?wallet,
+    ];
     final filter = wallet == null ? '' : 'AND wallet = ?';
     return (await _database).transaction((tx) async {
       final groups = await tx.rawQuery(
@@ -513,7 +517,9 @@ class Ledger {
           'SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ? LIMIT 1',
           [id, id],
         );
-        if (links.isNotEmpty) throw StateError('This transaction has linked records');
+        if (links.isNotEmpty) {
+          throw StateError('This transaction has linked records');
+        }
         await tx.update('entries', values, where: 'id = ?', whereArgs: [id]);
       });
     }

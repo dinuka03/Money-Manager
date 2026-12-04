@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0+6 Android test build
+
+- Added principal-only debt tracking and repayments, linked refunds, category splits, and one-off and recurring bills with due reminders.
+- Added wallet-filtered spending insights and Android PDF and Excel export.
+- Upgraded the database to version 5 with a shared accounting view across reporting and Android summaries.
+
 ## 1.0.0+5 Android test build
 
 - Corrected the dashboard hierarchy, action tiles, accent colors and compact balance layout.

@@ -225,9 +225,13 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     title: Text(row['category'] as String),
                     subtitle: Text(detail),
                     trailing: Text(lkr(row['amount'] as int)),
-                    onTap: row['kind'] == 'expense' ? () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => RefundPage(expense: row)),
-                    ) : null,
+                    onTap: row['kind'] == 'expense'
+                        ? () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => RefundPage(expense: row),
+                            ),
+                          )
+                        : null,
                   ),
                 );
               },

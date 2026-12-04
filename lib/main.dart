@@ -215,7 +215,14 @@ class _DashboardState extends ConsumerState<Dashboard>
       final data = await ref.read(snapshotProvider.future);
       if (!mounted) return;
       if (route == 'bills') {
-        await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => FinancePage(section: FinanceSection.bills, wallets: data.wallets)));
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => FinancePage(
+              section: FinanceSection.bills,
+              wallets: data.wallets,
+            ),
+          ),
+        );
         return;
       }
       await entry(
@@ -521,7 +528,9 @@ class _DashboardState extends ConsumerState<Dashboard>
                 child: ListTile(
                   title: const Text('Spending report'),
                   onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => SpendingReport(wallets: data.wallets)),
+                    MaterialPageRoute(
+                      builder: (_) => SpendingReport(wallets: data.wallets),
+                    ),
                   ),
                 ),
               ),
@@ -541,11 +550,23 @@ class _DashboardState extends ConsumerState<Dashboard>
             ],
             4 => <Widget>[
               for (final (section, label) in [
-                (FinanceSection.debts, 'Debts'), (FinanceSection.bills, 'Bills and subscriptions'),
+                (FinanceSection.debts, 'Debts'),
+                (FinanceSection.bills, 'Bills and subscriptions'),
                 (FinanceSection.split, 'Split expense'),
-              ]) Card(child: ListTile(title: Text(label), onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => FinancePage(section: section, wallets: data.wallets)),
-              ))),
+              ])
+                Card(
+                  child: ListTile(
+                    title: Text(label),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => FinancePage(
+                          section: section,
+                          wallets: data.wallets,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (Platform.isAndroid)
                 Card(
                   child: ListTile(
@@ -718,8 +739,12 @@ class WeeklyChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final peak = amounts.fold(1, (max, value) => value.abs() > max ? value.abs() : max);
+    final peak = amounts.fold(
+      1,
+      (max, value) => value.abs() > max ? value.abs() : max,
+    );
     final now = DateTime.now();
+    const colors = [Color(0xff2563eb), Color(0xff059669), Color(0xffeab308)];
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -740,9 +765,7 @@ class WeeklyChart extends StatelessWidget {
                             height: 2 + 42 * amount.abs() / peak,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(6),
-                              color: index.isEven
-                                  ? const Color(0xff2563eb)
-                                  : const Color(0xff059669),
+                              color: colors[amount < 0 ? 2 : index % 2],
                             ),
                           ),
                         ),

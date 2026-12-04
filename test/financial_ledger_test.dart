@@ -16,77 +16,164 @@ void main() {
   });
   tearDown(() => ledger.dispose());
 
-  test('debt cash movements conserve principal and stay out of income and expenses', () async {
-    final now = DateTime.now();
-    await ledger.createDebt(title: 'Borrowed', direction: DebtDirection.borrowed, wallet: wallet, principal: 2000, date: now);
-    await ledger.createDebt(title: 'Lent', direction: DebtDirection.lent, wallet: wallet, principal: 1000, date: now);
-    final debts = await ledger.debtsWithBalances();
-    final borrowed = debts.firstWhere((row) => row['direction'] == 'borrowed')['id'] as int;
-    final lent = debts.firstWhere((row) => row['direction'] == 'lent')['id'] as int;
-    await ledger.repayDebt(borrowed, wallet, 700, now);
-    await ledger.repayDebt(lent, wallet, 400, now);
-    await expectLater(ledger.repayDebt(lent, wallet, 601, now), throwsStateError);
-    final state = await ledger.snapshot();
-    expect(state.wallets.single['balance'], 10700);
-    expect(state.income, 0);
-    expect(state.expense, 0);
-    expect((await ledger.debtsWithBalances()).map((row) => row['outstanding']), [600, 1300]);
-  });
+  test(
+    'debt cash movements conserve principal and stay out of income and expenses',
+    () async {
+      final now = DateTime.now();
+      await ledger.createDebt(
+        title: 'Borrowed',
+        direction: DebtDirection.borrowed,
+        wallet: wallet,
+        principal: 2000,
+        date: now,
+      );
+      await ledger.createDebt(
+        title: 'Lent',
+        direction: DebtDirection.lent,
+        wallet: wallet,
+        principal: 1000,
+        date: now,
+      );
+      final debts = await ledger.debtsWithBalances();
+      final borrowed =
+          debts.firstWhere((row) => row['direction'] == 'borrowed')['id']
+              as int;
+      final lent =
+          debts.firstWhere((row) => row['direction'] == 'lent')['id'] as int;
+      await ledger.repayDebt(borrowed, wallet, 700, now);
+      await ledger.repayDebt(lent, wallet, 400, now);
+      await expectLater(
+        ledger.repayDebt(lent, wallet, 601, now),
+        throwsStateError,
+      );
+      final state = await ledger.snapshot();
+      expect(state.wallets.single['balance'], 10700);
+      expect(state.income, 0);
+      expect(state.expense, 0);
+      expect(
+        (await ledger.debtsWithBalances()).map((row) => row['outstanding']),
+        [600, 1300],
+      );
+    },
+  );
 
-  test('partial refunds reduce expense reports and cannot exceed the original', () async {
-    final now = DateTime.now();
-    await ledger.saveEntry(kind: EntryKind.expense, wallet: wallet, amount: 1500,
-      category: 'Food and Drinks / Lunch', note: '', date: now);
-    final entry = (await ledger.history()).single;
-    final id = entry['id'] as int;
-    await ledger.recordRefund(id, 400, now);
-    await expectLater(ledger.recordRefund(id, 1101, now), throwsStateError);
-    await expectLater(ledger.delete(entry), throwsA(isA<DatabaseException>()));
-    final report = await ledger.spendingReport(now, now, wallet: wallet);
-    expect(report.income, 0);
-    expect(report.expense, 1100);
-    expect(report.days.single['total'], 1100);
-    expect((await ledger.mealTotals(now)).single['month'], 1100);
-    expect((await ledger.snapshot()).wallets.single['balance'], 8900);
-  });
+  test(
+    'partial refunds reduce expense reports and cannot exceed the original',
+    () async {
+      final now = DateTime.now();
+      await ledger.saveEntry(
+        kind: EntryKind.expense,
+        wallet: wallet,
+        amount: 1500,
+        category: 'Food and Drinks / Lunch',
+        note: '',
+        date: now,
+      );
+      final entry = (await ledger.history()).single;
+      final id = entry['id'] as int;
+      await ledger.recordRefund(id, 400, now);
+      await expectLater(ledger.recordRefund(id, 1101, now), throwsStateError);
+      await expectLater(
+        ledger.delete(entry),
+        throwsA(isA<DatabaseException>()),
+      );
+      final report = await ledger.spendingReport(now, now, wallet: wallet);
+      expect(report.income, 0);
+      expect(report.expense, 1100);
+      expect(report.days.single['total'], 1100);
+      expect((await ledger.mealTotals(now)).single['month'], 1100);
+      expect((await ledger.snapshot()).wallets.single['balance'], 8900);
+    },
+  );
 
   test('split expenses either post all category lines or none', () async {
     final now = DateTime.now();
-    final parts = [(category: 'Shopping', amount: 300), (category: 'Bills', amount: 700)];
-    await expectLater(ledger.saveSplitExpense(wallet: wallet, total: 1001, parts: parts, date: now, note: ''), throwsArgumentError);
+    final parts = [
+      (category: 'Shopping', amount: 300),
+      (category: 'Bills', amount: 700),
+    ];
+    await expectLater(
+      ledger.saveSplitExpense(
+        wallet: wallet,
+        total: 1001,
+        parts: parts,
+        date: now,
+        note: '',
+      ),
+      throwsArgumentError,
+    );
     expect(await ledger.history(), isEmpty);
-    await ledger.saveSplitExpense(wallet: wallet, total: 1000, parts: parts, date: now, note: 'Receipt');
+    await ledger.saveSplitExpense(
+      wallet: wallet,
+      total: 1000,
+      parts: parts,
+      date: now,
+      note: 'Receipt',
+    );
     expect((await ledger.snapshot()).expense, 1000);
     expect(await ledger.history(), hasLength(2));
   });
 
-  test('bill payment posts once per occurrence and keeps its month-end anchor', () async {
-    final due = DateTime(2026, 1, 31);
-    await ledger.createBill(title: 'Internet', amount: 1000, wallet: wallet, category: 'Bills', due: due,
-      repeat: RepeatInterval.monthly, subscription: true);
-    final id = (await ledger.bills()).single['id'] as int;
-    await ledger.payBill(id, '2026-01-31', due);
-    await expectLater(ledger.payBill(id, '2026-01-31', due), throwsStateError);
-    expect((await ledger.bills()).single['next_due'], '2026-02-28');
-    await ledger.payBill(id, '2026-02-28', DateTime(2026, 2, 28));
-    expect((await ledger.bills()).single['next_due'], '2026-03-31');
-    final report = await ledger.spendingReport(due, DateTime(2026, 3, 31));
-    expect(report.expense, 2000);
-    expect(await ledger.history(), hasLength(2));
-  });
+  test(
+    'bill payment posts once per occurrence and keeps its month-end anchor',
+    () async {
+      final due = DateTime(2026, 1, 31);
+      await ledger.createBill(
+        title: 'Internet',
+        amount: 1000,
+        wallet: wallet,
+        category: 'Bills',
+        due: due,
+        repeat: RepeatInterval.monthly,
+        subscription: true,
+      );
+      final id = (await ledger.bills()).single['id'] as int;
+      await ledger.payBill(id, '2026-01-31', due);
+      await expectLater(
+        ledger.payBill(id, '2026-01-31', due),
+        throwsStateError,
+      );
+      expect((await ledger.bills()).single['next_due'], '2026-02-28');
+      await ledger.payBill(id, '2026-02-28', DateTime(2026, 2, 28));
+      expect((await ledger.bills()).single['next_due'], '2026-03-31');
+      final report = await ledger.spendingReport(due, DateTime(2026, 3, 31));
+      expect(report.expense, 2000);
+      expect(await ledger.history(), hasLength(2));
+    },
+  );
 
   test('v4 wallet and entry survive finance migration with original IDs', () async {
     final folder = await Directory.systemTemp.createTemp('moneytrack_v4_');
     addTearDown(() => folder.delete(recursive: true));
     final path = '${folder.path}/ledger.db';
     final now = DateTime.now();
-    final old = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(version: 4,
-      onCreate: (db, _) async {
-        await db.execute('CREATE TABLE wallets(id INTEGER PRIMARY KEY, name TEXT, opening INTEGER)');
-        await db.execute('CREATE TABLE entries(id INTEGER PRIMARY KEY, kind TEXT, wallet INTEGER, target INTEGER, category TEXT, amount INTEGER, occurred INTEGER)');
-        await db.insert('wallets', {'id': 2, 'name': 'Old cash', 'opening': 5000});
-        await db.insert('entries', {'id': 7, 'kind': 'expense', 'wallet': 2, 'category': 'Bills', 'amount': 1200, 'occurred': now.millisecondsSinceEpoch});
-      }));
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 4,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE wallets(id INTEGER PRIMARY KEY, name TEXT, opening INTEGER)',
+          );
+          await db.execute(
+            'CREATE TABLE entries(id INTEGER PRIMARY KEY, kind TEXT, wallet INTEGER, target INTEGER, category TEXT, amount INTEGER, occurred INTEGER)',
+          );
+          await db.insert('wallets', {
+            'id': 2,
+            'name': 'Old cash',
+            'opening': 5000,
+          });
+          await db.insert('entries', {
+            'id': 7,
+            'kind': 'expense',
+            'wallet': 2,
+            'category': 'Bills',
+            'amount': 1200,
+            'occurred': now.millisecondsSinceEpoch,
+          });
+        },
+      ),
+    );
     await old.close();
     final upgraded = Ledger(factory: databaseFactoryFfi, path: path);
     addTearDown(upgraded.dispose);
