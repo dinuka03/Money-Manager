@@ -1,0 +1,28 @@
+name: Bootstrap Flutter
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/bootstrap.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate official Android scaffold
+        shell: bash
+        run: |
+          test ! -e android && test ! -e pubspec.yaml
+          git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter create --platforms=android --org com.dinuka03 --project-name moneytrack "$RUNNER_TEMP/moneytrack"
+          for path in android lib test pubspec.yaml pubspec.lock analysis_options.yaml .metadata .gitignore; do
+            cp -R "$RUNNER_TEMP/moneytrack/$path" "$path"
+          done
+          git add android lib test pubspec.yaml pubspec.lock analysis_options.yaml .metadata .gitignore
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Generate official Flutter Android scaffold'
+          git push origin HEAD:develop

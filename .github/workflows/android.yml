@@ -1,0 +1,188 @@
+name: Android verification
+on:
+  push:
+    branches: [develop]
+    tags: ['signing-test-*']
+    paths: ['lib/**', 'test/**', 'android/**', 'pubspec.*', '.github/workflows/android.yml']
+  pull_request:
+    branches: [develop, main]
+    paths: ['lib/**', 'test/**', 'android/**', 'pubspec.*', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        timeout-minutes: 5
+        with:
+          distribution: temurin
+          java-version: '17.0.18+8'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-3.38.5-${{ hashFiles('pubspec.lock') }}
+      - name: Install Flutter 3.38.5
+        run: |
+          git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Prepare sources and lockfile
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[prepare]')
+        run: |
+          flutter pub get
+          dart format lib test
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[prepare]')
+        with:
+          name: resolved-sources
+          path: |
+            lib/
+            test/
+            pubspec.lock
+      - run: flutter pub get --enforce-lockfile
+      - name: Check format
+        run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+        env:
+          MONEYTRACK_SCREENSHOTS: ${{ runner.temp }}/moneytrack-dashboard
+          MONEYTRACK_SCREENSHOT_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          MONEYTRACK_SCREENSHOT_ICONS: ${{ runner.temp }}/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTrack-dashboard-screenshots
+          path: ${{ runner.temp }}/moneytrack-dashboard/*.png
+          if-no-files-found: error
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install Android build packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - run: flutter build apk --debug
+      - name: Test Android reminder schedule
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest
+      - name: Verify APK signature
+        run: '"${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-debug.apk'
+      - name: Verify packaged launcher resources
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          "$sdk/aapt" dump resources "$apk" > "$RUNNER_TEMP/moneytrack-resources.txt"
+          for resource in mipmap/ic_launcher mipmap/ic_launcher_round drawable/moneytrack_icon_foreground drawable/moneytrack_splash; do
+            grep -Fm 1 ":$resource" "$RUNNER_TEMP/moneytrack-resources.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTrack-Android-debug-test
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Build optimized per-ABI release candidates
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        env:
+          ORG_GRADLE_PROJECT_moneytrackCompressNative: 'true'
+        run: flutter build apk --release --split-per-abi --target-platform=android-arm,android-arm64
+      - name: Measure optimized candidates
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        shell: bash
+        run: |
+          mkdir -p release-candidates
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
+            "$sdk/zipalign" -c -P 16 4 "$apk"
+            "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'
+            cp "$apk" "release-candidates/$abi.apk"
+          done
+          python -c 'from pathlib import Path; [print(f"{p.name}: {p.stat().st_size} bytes ({p.stat().st_size / 1e6:.2f} MB)") for p in sorted(Path("release-candidates").glob("*.apk"))]' | tee release-candidates/sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        with:
+          name: MoneyTrack-unsigned-optimized-candidates
+          path: release-candidates/
+          if-no-files-found: error
+      - name: Analyze ARM64 Dart and APK size
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        env:
+          ORG_GRADLE_PROJECT_moneytrackCompressNative: 'true'
+        run: |
+          flutter build apk --release --target-platform=android-arm64 --analyze-size
+          mkdir -p size-analysis
+          cp "$HOME"/.flutter-devtools/apk-code-size-analysis*.json size-analysis/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
+        with:
+          name: MoneyTrack-ARM64-size-analysis
+          path: size-analysis/*.json
+          if-no-files-found: error
+
+  sign:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/signing-test-')
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: android-signing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoneyTrack-unsigned-optimized-candidates
+          path: candidates
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17.0.18+8'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Sign with the owner key and verify the pinned certificate
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          SIGNER_SHA256: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          : "${KEYSTORE_BASE64:?}" "${KS_PASSWORD:?}" "${KEY_ALIAS:?}" "${SIGNER_SHA256:?}"
+          [[ "$GITHUB_REF_NAME" =~ ^signing-test-([1-9][0-9]{0,2})$ ]]
+          base_code="${BASH_REMATCH[1]}"
+          expected=$(printf '%s' "$SIGNER_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/moneytrack-key.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          mkdir signed
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="signed/MoneyTrack-$abi.apk"
+            "$sdk/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASSWORD --key-pass env:KS_PASSWORD --out "$apk" "candidates/$abi.apk"
+            certificate=$("$sdk/apksigner" verify --print-certs "$apk")
+            actual=$(printf '%s\n' "$certificate" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
+            test "$actual" = "$expected"
+            offset=1000
+            if [[ "$abi" == arm64-v8a ]]; then offset=2000; fi
+            badging=$("$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/')
+            grep -F "package: name='com.dinuka03.moneytrack' versionCode='$((offset + base_code))'" <<< "$badging"
+            grep -Ex "native-code: '$abi'[[:space:]]*" <<< "$badging"
+          done
+          (cd signed && sha256sum MoneyTrack-arm64-v8a.apk MoneyTrack-armeabi-v7a.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTrack-owner-signed-test
+          path: signed/*.apk
+          if-no-files-found: error
