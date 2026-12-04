@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
 import '../reminders/reminder_bridge.dart';
+import '../security/receipt_page.dart';
 
 enum FinanceSection { debts, bills, split }
 
@@ -631,6 +634,14 @@ class RefundPage extends ConsumerWidget {
                         : () => _refund(context, ref, id, remaining),
                     child: const Text('Record refund'),
                   ),
+                  if (Platform.isAndroid)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => ReceiptPage(entry: id)),
+                      ),
+                      label: const Text('Receipt photo'),
+                    ),
                   for (final row in items)
                     ListTile(
                       title: Text(lkr(row['amount'] as int)),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,8 @@ import 'features/organization/spending_report.dart';
 import 'features/updates/update_page.dart';
 import 'features/dashboard/dashboard_panels.dart';
 import 'features/finance/finance_page.dart';
+import 'features/security/backup_page.dart';
+import 'features/security/security_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +35,7 @@ class MoneyTrack extends StatefulWidget {
 }
 
 class _MoneyTrackState extends State<MoneyTrack> {
+  final protection = GlobalKey<ProtectionGateState>();
   late int mode = widget.prefs.getInt('mode') ?? 0;
   late int accent = widget.prefs.getInt('accent') ?? 0;
   late bool reduced = widget.prefs.getBool('reduced') ?? false;
@@ -117,6 +121,32 @@ class _MoneyTrackState extends State<MoneyTrack> {
                   refresh(() {});
                 },
               ),
+              if (Platform.isAndroid) ...[
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Security'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SecurityPage(refreshGate: () async {
+                      await protection.currentState?.refresh();
+                    }),
+                  )),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('Encrypted backup'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => BackupPage(
+                      prefs: widget.prefs,
+                      onRestored: () => setState(() {
+                        mode = widget.prefs.getInt('mode') ?? 0;
+                        accent = widget.prefs.getInt('accent') ?? 0;
+                        reduced = widget.prefs.getBool('reduced') ?? false;
+                        hidden = widget.prefs.getBool('hidden') ?? false;
+                      }),
+                    ),
+                  )),
+                ),
+              ],
               const ListTile(
                 title: Text('MoneyTrack 1.0.0'),
                 subtitle: Text('Manage Money. Live Better.'),
@@ -139,7 +169,9 @@ class _MoneyTrackState extends State<MoneyTrack> {
       data: MediaQuery.of(context).copyWith(
         disableAnimations: reduced || MediaQuery.disableAnimationsOf(context),
       ),
-      child: child!,
+      child: Platform.isAndroid
+          ? ProtectionGate(key: protection, child: child!)
+          : child!,
     ),
     home: Dashboard(
       hidden: hidden,
@@ -363,13 +395,14 @@ class _DashboardState extends ConsumerState<Dashboard>
       ),
     );
     if (agreed != true || !mounted) return;
-    if (await save((store) => store.delete(row)) && mounted) {
+    Uint8List? receipt;
+    if (await save((store) async { receipt = await store.delete(row); }) && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Transaction deleted'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => save((store) => store.restore(row)),
+            onPressed: () => save((store) => store.restore(row, receipt: receipt)),
           ),
         ),
       );

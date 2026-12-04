@@ -13,10 +13,14 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var updates: MethodChannel? = null
     private var reportExport: ReportExport? = null
+    private var protection: AppProtection? = null
+    private var securityFiles: SecurityFiles? = null
     private var notificationRoute: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        protection = AppProtection(this, flutterEngine.dartExecutor.binaryMessenger)
+        securityFiles = SecurityFiles(this, flutterEngine.dartExecutor.binaryMessenger) { protection?.authorized() == true }
         reportExport = ReportExport(this, flutterEngine.dartExecutor.binaryMessenger)
         acceptRoute(intent)
         updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "moneytrack/updates")
@@ -94,8 +98,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onResume() {
+        protection?.start()
         super.onResume()
         Reminders(this).reconcile(force = false)
+    }
+
+    override fun onStop() {
+        protection?.stop()
+        super.onStop()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -119,6 +129,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        securityFiles?.close()
+        securityFiles = null
+        protection?.close()
+        protection = null
         reportExport?.close()
         reportExport = null
         updates?.setMethodCallHandler(null)
@@ -132,5 +146,6 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         reportExport?.finish(requestCode, resultCode, data)
+        securityFiles?.finish(requestCode, resultCode, data)
     }
 }

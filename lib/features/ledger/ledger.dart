@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -5,6 +8,7 @@ import '../budgets/budget.dart';
 import 'money.dart';
 
 part 'financial_ledger.dart';
+part 'ledger_backup.dart';
 
 enum EntryKind { income, expense, transfer }
 
@@ -79,7 +83,6 @@ DateTime recurringDate(DateTime first, RepeatInterval interval, int ordinal) {
   final last = DateTime(first.year, month + 1, 0).day;
   return DateTime(first.year, month, first.day <= last ? first.day : last);
 }
-
 class Ledger {
   Ledger({DatabaseFactory? factory, String? path})
     : _factory = factory ?? databaseFactory,
@@ -96,13 +99,14 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
           if (from < 3) await _createSavings(db);
           if (from < 4) await _createOrganization(db);
           if (from < 5) await _createFinance(db);
+          if (from < 6) await _createBackupTables(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -126,6 +130,7 @@ class Ledger {
           await _createSavings(db);
           await _createOrganization(db);
           await _createFinance(db);
+          await _createBackupTables(db);
         },
       ),
     );
@@ -525,16 +530,23 @@ class Ledger {
     }
   }
 
-  Future<void> delete(LedgerRow row) async {
-    await (await _database).delete(
-      'entries',
-      where: 'id = ?',
-      whereArgs: [row['id']],
-    );
-  }
+  Future<Uint8List?> delete(LedgerRow row) async =>
+      (await _database).transaction((tx) async {
+        final id = row['id'];
+        final images = await tx.query('receipts', columns: ['image'],
+          where: 'entry = ?', whereArgs: [id]);
+        await tx.delete('entries', where: 'id = ?', whereArgs: [id]);
+        return images.isEmpty ? null : images.single['image'] as Uint8List;
+      });
 
-  Future<void> restore(LedgerRow row) async {
-    await (await _database).insert('entries', row);
+  Future<void> restore(LedgerRow row, {Uint8List? receipt}) async {
+    await (await _database).transaction((tx) async {
+      await tx.insert('entries', row);
+      if (receipt != null) {
+        if (!_jpeg(receipt)) throw const FormatException('Invalid receipt image');
+        await tx.insert('receipts', {'entry': row['id'], 'image': receipt});
+      }
+    });
   }
 
   Future<List<LedgerRow>> history({

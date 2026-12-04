@@ -66,6 +66,49 @@ internal class Reminders(context: Context) {
         },
     )
 
+    fun backupSettings(): String = JSONObject()
+        .put("rows", JSONArray(read()))
+        .put("quick", store.getBoolean("quick", false))
+        .put("hideAmounts", store.getBoolean("hideAmounts", true))
+        .put("snooze", store.getInt("snoozeMinutes", 10)).toString()
+
+    fun restoreSettings(payload: String, apply: Boolean) {
+        require(payload.length <= 500_000)
+        val settings = JSONObject(payload)
+        val rows = settings.getJSONArray("rows")
+        val snooze = settings.getInt("snooze")
+        val quick = settings.getBoolean("quick")
+        val hide = settings.getBoolean("hideAmounts")
+        snoozeDelayMillis(snooze)
+        require(rows.length() in 6..3000)
+        val ids = mutableSetOf<Int>()
+        val clean = JSONArray()
+        for (index in 0 until rows.length()) {
+            val source = rows.getJSONObject(index)
+            val id = source.getInt("id")
+            val title = source.getString("title")
+            val minute = source.getInt("minute")
+            val days = source.getInt("days")
+            require(id in 1..(BILL_REMINDER_ID - 2) || id == BILL_REMINDER_ID)
+            require(ids.add(id) && title.isNotBlank() && title.length <= 60 && minute in 0..1439 && days in 1..127)
+            val row = default(id, title, minute).put("days", days)
+            for (key in listOf("enabled", "sound", "vibration")) row.put(key, source.getBoolean(key))
+            clean.put(row)
+        }
+        require(ids.containsAll(listOf(1, 2, 3, 4, 5, BILL_REMINDER_ID)))
+        if (!apply) return
+        for (row in read()) {
+            val id = row.getInt("id")
+            existingAlarm(id)?.let { alarms.cancel(it); it.cancel() }
+            notifications.cancel(id)
+        }
+        val nextId = maxOf(6, (ids.filterNot { it == BILL_REMINDER_ID }.maxOrNull() ?: 5) + 1)
+        check(nextId < BILL_REMINDER_ID)
+        check(store.edit().clear().putString("reminders", clean.toString()).putInt("nextId", nextId)
+            .putBoolean("quick", quick).putBoolean("hideAmounts", hide).putInt("snoozeMinutes", snooze).commit())
+        reconcile()
+    }
+
     fun save(values: Map<*, *>) {
         val existing = read()
         val requestedId = values["id"] as? Int ?: 0
@@ -203,7 +246,7 @@ internal class Reminders(context: Context) {
         val note = when (id) {
             in 1..3 -> "Log your meal expense."
             4 -> "Record what you spent today."
-            5 -> if (store.getBoolean("hideAmounts", true)) "Open MoneyTrack to review today’s totals." else totals(true)
+            5 -> if (store.getBoolean("hideAmounts", true) || protectionEnabled(app)) "Open MoneyTrack to review today’s totals." else totals(true)
             BILL_REMINDER_ID -> if (dueCount == 1L) "One payment is due or overdue." else "$dueCount payments are due or overdue."
             else -> "Scheduled reminder"
         }
@@ -219,13 +262,18 @@ internal class Reminders(context: Context) {
         notifications.notify(id, notification.build())
     }
 
+    fun hideProtectedAmounts() {
+        notifications.cancel(5)
+        refreshQuick()
+    }
+
     fun refreshQuick() {
         val id = Int.MAX_VALUE
         if (!canNotify || !store.getBoolean("quick", false)) {
             notifications.cancel(id)
             return
         }
-        val hidden = store.getBoolean("hideAmounts", true)
+        val hidden = store.getBoolean("hideAmounts", true) || protectionEnabled(app)
         val text = if (hidden) "Open MoneyTrack or record a transaction." else totals(false)
         notifications.notify(id, builder("quick", false, false, NotificationManager.IMPORTANCE_LOW)
             .setContentTitle("MoneyTrack").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
