@@ -20,7 +20,7 @@
 - Shopping, wishlist, bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection.
 - Sinhala localization, bundled fonts, app lock, encrypted backups, restore, update checks, production signing and release.
 
-## Build 2 implementation under verification
+## Verified in Android test build 2
 
 - Breakfast at 09:00, lunch at 13:00, dinner at 19:00, expense logging at 21:00 and the financial summary at 22:00. Users can create reminders and edit their time, weekdays, enabled state, sound and vibration.
 - Android permissions and exact alarm settings, inexact fallback, clock/time-zone and reboot reconciliation, stable alarm identities, Snooze for 10 minutes, Done, Skip and meal-prefilled expense entry.
