@@ -1,6 +1,6 @@
 # UI design
 
-Home presents the MoneyTrack header with Reminders and Settings, total balance and visibility toggle, monthly totals, quick actions, the upcoming meal card, weekly expenses and recent transactions. Savings is pending. The bottom destinations are Home, Wallets, Add, Reports and More. Reports includes meal totals and meal expense history.
+Home presents the MoneyTrack wordmark with green Track text, a PERSONAL FINANCE subtitle, Reminders and Settings, and a combined balance and monthly totals card. Income, Expense, Transfer and Savings quick actions use green, red, blue and gold icons. The meal card precedes the blue and green expense chart and recent transactions. The bottom destinations remain Home, Wallets, Add, Reports and More with a green center Add button. Display amounts use Rs. while the ledger stores LKR minor units.
 
 | Role | Light | Dark |
 | --- | --- | --- |

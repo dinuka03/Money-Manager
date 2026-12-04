@@ -120,7 +120,9 @@ class Ledger {
       id INTEGER PRIMARY KEY, goal INTEGER NOT NULL REFERENCES savings_goals(id),
       amount INTEGER NOT NULL CHECK(amount <> 0), occurred INTEGER NOT NULL
     )''');
-    await db.execute('CREATE INDEX savings_goal_movements ON savings_movements(goal)');
+    await db.execute(
+      'CREATE INDEX savings_goal_movements ON savings_movements(goal)',
+    );
   }
 
   Future<void> createSavingsGoal(String title, int target) async {
@@ -128,7 +130,10 @@ class Ledger {
     if (name.isEmpty || name.length > 60 || target <= 0 || target > maxMinor) {
       throw ArgumentError('Invalid savings goal');
     }
-    await (await _database).insert('savings_goals', {'title': name, 'target': target});
+    await (await _database).insert('savings_goals', {
+      'title': name,
+      'target': target,
+    });
   }
 
   Future<List<LedgerRow>> savingsGoals() async => (await _database).rawQuery('''
@@ -138,14 +143,23 @@ class Ledger {
   ''');
 
   Future<void> moveSavings(int goal, int amount) async {
-    if (amount == 0 || amount.abs() > maxMinor) throw ArgumentError('Invalid amount');
+    if (amount == 0 || amount.abs() > maxMinor) {
+      throw ArgumentError('Invalid amount');
+    }
     await (await _database).transaction((tx) async {
       if (amount < 0) {
-        final rows = await tx.rawQuery('SELECT COALESCE(SUM(amount), 0) AS saved FROM savings_movements WHERE goal = ?', [goal]);
-        if ((rows.single['saved'] as int) < -amount) throw StateError('Insufficient savings');
+        final rows = await tx.rawQuery(
+          'SELECT COALESCE(SUM(amount), 0) AS saved FROM savings_movements WHERE goal = ?',
+          [goal],
+        );
+        if ((rows.single['saved'] as int) < -amount) {
+          throw StateError('Insufficient savings');
+        }
       }
       await tx.insert('savings_movements', {
-        'goal': goal, 'amount': amount, 'occurred': DateTime.now().millisecondsSinceEpoch,
+        'goal': goal,
+        'amount': amount,
+        'occurred': DateTime.now().millisecondsSinceEpoch,
       });
     });
   }

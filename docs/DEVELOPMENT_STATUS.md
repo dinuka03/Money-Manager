@@ -18,6 +18,8 @@ The application ID remains `com.dinuka03.moneytrack` and the database remains at
 
 ## Continuation
 
+Build 3 is in verification. It refines the dashboard, adds independent savings goals and configurable reminder snooze, and prepares optimized release packaging and protected signing. The first cloud pass surfaced two brace-style findings in the savings write path, corrected in the follow-up. The existing app ID stays in place. Database version 3 adds savings tables. The owner-controlled permanent key and an upgrade test with two signed version codes remain pending.
+
 1. Review the latest [Android verification run](https://github.com/dinuka03/Money-Manager/actions/workflows/android.yml), download the debug APK and execute the physical-device cases in [Testing](TESTING.md).
 2. Verify the reminder scheduler, meal actions and quick access notification on hardware. Cover reboot, clock and time-zone changes, permission changes, Doze and force-stop. Follow up with Android home-screen widgets and any OEM-specific issues found during testing.
 3. Add category management, then model savings reservations, debt principal and refunds explicitly so they preserve net assets and affect reports only where intended. Add upgrade fixtures and accounting tests before adding the corresponding UI.

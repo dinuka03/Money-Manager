@@ -45,20 +45,36 @@ void main() {
     (ThemeMode.light, Colors.white, const Color(0xffddf8eb)),
     (ThemeMode.dark, Colors.black, const Color(0xff101c17)),
   ]) {
-    testWidgets('dashboard uses approved ${mode.name} palette at large text size', (tester) async {
-      SharedPreferences.setMockInitialValues({'mode': mode.index});
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final prefs = await SharedPreferences.getInstance();
-      await tester.pumpWidget(ProviderScope(overrides: [snapshotProvider.overrideWith((ref) async => (
-        wallets: <LedgerRow>[], entries: <LedgerRow>[], income: 100, expense: 25, week: List<int>.filled(7, 0),
-      ))], child: MoneyTrack(prefs: prefs)));
-      await tester.pumpAndSettle();
-      final theme = Theme.of(tester.element(find.text('Total balance')));
-      expect(theme.scaffoldBackgroundColor, background);
-      expect(theme.colorScheme.secondaryContainer, card);
-      expect(find.text('Savings'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'dashboard uses approved ${mode.name} palette at large text size',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'mode': mode.index});
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final prefs = await SharedPreferences.getInstance();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              snapshotProvider.overrideWith(
+                (ref) async => (
+                  wallets: <LedgerRow>[],
+                  entries: <LedgerRow>[],
+                  income: 100,
+                  expense: 25,
+                  week: List<int>.filled(7, 0),
+                ),
+              ),
+            ],
+            child: MoneyTrack(prefs: prefs),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final theme = Theme.of(tester.element(find.text('Total balance')));
+        expect(theme.scaffoldBackgroundColor, background);
+        expect(theme.colorScheme.secondaryContainer, card);
+        expect(find.text('Savings'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

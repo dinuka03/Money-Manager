@@ -14,7 +14,7 @@
 ## Pending
 
 - Wallet management after creation, editable categories, recurring entries, refunds, split expenses, debts, receipt attachments, planning, limits and no-spend days.
-- Savings goals, emergency fund, budget notifications and monthly budget comparisons.
+- Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling and actions. Home screen widgets are pending.
 - Date-range, category, wallet, food, calendar and savings reports, as well as PDF and spreadsheet export.
 - Shopping, wishlist, bills, subscriptions, daily planner, suggestions, shortcuts and duplicate detection.
@@ -26,3 +26,9 @@
 - Android permissions and exact alarm settings, inexact fallback, clock/time-zone and reboot reconciliation, stable alarm identities, Snooze for 10 minutes, Done, Skip and meal-prefilled expense entry.
 - Weekly and monthly meal expense totals and filtered meal history.
 - Optional quick access notification with income and expense shortcuts, privacy settings shared with the financial summary, and balance, daily expenses and budget remaining when amounts are enabled.
+
+## Build 3 implementation
+
+- Refined dashboard branding and combined balance card, compact actions and chart, green center Add button, and Rs. amounts.
+- Savings goals with progress, contributions and withdrawals independent of wallet totals.
+- Configurable snooze durations of 5, 10, 15 and 30 minutes.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0+3 Android test build
+
+- Refined the dashboard and added savings goals and configurable snooze.
+- Added release shrinking, per-ABI size measurement and a protected owner-signing job.
+
 ## 1.0.0+2 Android test build
 
 - Added Android reminder scheduling, notification permissions and actions, meal expense entry, history and reports.

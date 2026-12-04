@@ -14,4 +14,5 @@ String minorInput(int amount) {
   return '${amount < 0 ? '-' : ''}${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')}';
 }
 
-String lkr(int amount) => '${amount < 0 ? '-' : ''}Rs. ${minorInput(amount.abs())}';
+String lkr(int amount) =>
+    '${amount < 0 ? '-' : ''}Rs. ${minorInput(amount.abs())}';

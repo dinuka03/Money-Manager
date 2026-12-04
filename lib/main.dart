@@ -43,8 +43,14 @@ class _MoneyTrackState extends State<MoneyTrack> {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: surface,
-      appBarTheme: AppBarTheme(backgroundColor: surface, surfaceTintColor: Colors.transparent),
-      navigationBarTheme: NavigationBarThemeData(backgroundColor: surface, surfaceTintColor: Colors.transparent),
+      appBarTheme: AppBarTheme(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+      ),
       colorScheme:
           ColorScheme.fromSeed(
             seedColor: primary,
@@ -342,15 +348,36 @@ class _DashboardState extends ConsumerState<Dashboard>
     return Scaffold(
       appBar: AppBar(
         title: tab == 0
-            ? Semantics(label: 'MoneyTrack, personal finance', excludeSemantics: true, child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(TextSpan(text: 'Money', children: [TextSpan(text: 'Track',
-                    style: TextStyle(color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xff10b981) : const Color(0xff047857)))])),
-                  Text('PERSONAL FINANCE', style: Theme.of(context).textTheme.labelSmall),
-                ],
-              ))
+            ? Semantics(
+                label: 'MoneyTrack, personal finance',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: 'Money',
+                        children: [
+                          TextSpan(
+                            text: 'Track',
+                            style: TextStyle(
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? const Color(0xff10b981)
+                                  : const Color(0xff047857),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      'PERSONAL FINANCE',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              )
             : Text(['Home', 'Wallets', 'Add', 'Reports', 'More'][tab]),
         actions: [
           if (Platform.isAndroid)
@@ -382,7 +409,14 @@ class _DashboardState extends ConsumerState<Dashboard>
             icon: Icon(Icons.account_balance_wallet_outlined),
             label: 'Wallets',
           ),
-          NavigationDestination(icon: CircleAvatar(radius: 18, backgroundColor: Color(0xff047857), child: Icon(Icons.add, color: Colors.white)), label: 'Add'),
+          NavigationDestination(
+            icon: CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xff047857),
+              child: Icon(Icons.add, color: Colors.white),
+            ),
+            label: 'Add',
+          ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
             label: 'Reports',
@@ -506,10 +540,14 @@ class _DashboardState extends ConsumerState<Dashboard>
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 10),
-                      Wrap(spacing: 20, runSpacing: 8, children: [
-                        Text('Income this month\n${lkr(data.income)}'),
-                        Text('Expenses this month\n${lkr(data.expense)}'),
-                      ]),
+                      Wrap(
+                        spacing: 20,
+                        runSpacing: 8,
+                        children: [
+                          Text('Income this month\n${lkr(data.income)}'),
+                          Text('Expenses this month\n${lkr(data.expense)}'),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -519,17 +557,47 @@ class _DashboardState extends ConsumerState<Dashboard>
                 runSpacing: 8,
                 children: [
                   for (final (kind, label, icon, color) in [
-                    (EntryKind.income, 'Income', Icons.south_west, const Color(0xff059669)),
-                    (EntryKind.expense, 'Expense', Icons.north_east, const Color(0xffdc2626)),
-                    (EntryKind.transfer, 'Transfer', Icons.swap_horiz, const Color(0xff2563eb)),
-                    (null, 'Savings', Icons.savings_outlined, const Color(0xffeab308)),
-                  ]) OutlinedButton.icon(
-                    onPressed: kind == null
-                        ? () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const SavingsPage()))
-                        : () => entry(data.wallets, kind: kind),
-                    icon: Icon(icon, color: color),
-                    label: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
-                  ),
+                    (
+                      EntryKind.income,
+                      'Income',
+                      Icons.south_west,
+                      const Color(0xff059669),
+                    ),
+                    (
+                      EntryKind.expense,
+                      'Expense',
+                      Icons.north_east,
+                      const Color(0xffdc2626),
+                    ),
+                    (
+                      EntryKind.transfer,
+                      'Transfer',
+                      Icons.swap_horiz,
+                      const Color(0xff2563eb),
+                    ),
+                    (
+                      null,
+                      'Savings',
+                      Icons.savings_outlined,
+                      const Color(0xffeab308),
+                    ),
+                  ])
+                    OutlinedButton.icon(
+                      onPressed: kind == null
+                          ? () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => const SavingsPage(),
+                              ),
+                            )
+                          : () => entry(data.wallets, kind: kind),
+                      icon: Icon(icon, color: color),
+                      label: Text(
+                        label,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
                 ],
               ),
               if (Platform.isAndroid)
@@ -618,7 +686,9 @@ class WeeklyChart extends StatelessWidget {
                             height: 2 + 52 * amount / peak,
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(6),
-                              color: index.isEven ? const Color(0xff2563eb) : const Color(0xff059669),
+                              color: index.isEven
+                                  ? const Color(0xff2563eb)
+                                  : const Color(0xff059669),
                             ),
                           ),
                         ),

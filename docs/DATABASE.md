@@ -12,3 +12,5 @@ An opening balance does not enter income totals. A transfer is one row that debi
 Schema version 2 creates the budgets table during an upgrade from version 1. It leaves wallet and entry rows intact. The migration test opens a populated version 1 fixture through the current schema and checks the preserved ledger and newly added budget behavior.
 
 Build 2 keeps schema version 2. Meal reports use the three existing Breakfast, Lunch and Dinner expense categories. Reminder schedules and visibility preferences are stored separately in Android app-private preferences. A notification action opens a transaction form, and the ledger changes only when the user saves the form.
+
+Build 3 adds schema version 3. The upgrade creates `savings_goals` and `savings_movements` with a foreign key and goal index, leaving prior tables intact. Savings are planning records independent of wallet transactions. Contributions advance goal progress without counting as income, expenses or another wallet balance. A withdrawal cannot exceed the goal balance, and its check and insert run in one SQLite transaction.
