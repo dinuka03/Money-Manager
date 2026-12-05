@@ -239,7 +239,8 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                               mode = widget.prefs.getInt('mode') ?? 0;
                               accent = widget.prefs.getInt('accent') ?? 0;
                               lang = widget.prefs.getInt('lang') ?? 0;
-                              reduced = widget.prefs.getBool('reduced') ?? false;
+                              reduced =
+                                  widget.prefs.getBool('reduced') ?? false;
                               hidden = widget.prefs.getBool('hidden') ?? false;
                             });
                             if (Platform.isAndroid) {
