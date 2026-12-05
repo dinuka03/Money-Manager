@@ -659,10 +659,16 @@ final _refunds = FutureProvider.autoDispose.family<List<LedgerRow>, int>(
   (ref, id) => ref.watch(ledgerProvider).refundHistory(id),
 );
 
-final _entryMeta = FutureProvider.autoDispose.family<
-  ({int? reversedAt, bool isBillPayment, int? splitGroupId, bool isSplitExpense}),
-  int
->((ref, id) => ref.watch(ledgerProvider).entryReversalInfo(id));
+final _entryMeta = FutureProvider.autoDispose
+    .family<
+      ({
+        int? reversedAt,
+        bool isBillPayment,
+        int? splitGroupId,
+        bool isSplitExpense,
+      }),
+      int
+    >((ref, id) => ref.watch(ledgerProvider).entryReversalInfo(id));
 
 class RefundPage extends ConsumerWidget {
   const RefundPage({super.key, required this.expense});
@@ -898,7 +904,12 @@ class RefundPage extends ConsumerWidget {
             error: (_, _) => Center(
               child: TextButton(
                 onPressed: () => ref.invalidate(_refunds(id)),
-                child: Text(s.t('Could not load. Retry', 'පූරණය කළ නොහැක. නැවත උත්සාහ කරන්න')),
+                child: Text(
+                  s.t(
+                    'Could not load. Retry',
+                    'පූරණය කළ නොහැක. නැවත උත්සාහ කරන්න',
+                  ),
+                ),
               ),
             ),
             data: (items) {

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,7 +81,9 @@ final snapshotProvider = FutureProvider((ref) async {
 Future<void> syncBudgetAlerts(Ledger ledger, DateTime now) async {
   if (!Platform.isAndroid) return;
   try {
-    if (await reminderChannel.invokeMethod<bool>('budgetAlertsEnabled') != true) return;
+    if (await reminderChannel.invokeMethod<bool>('budgetAlertsEnabled') != true) {
+      return;
+    }
     final alerts = <String, Object>{};
     for (final usage in await ledger.budgets(now)) {
       if (!usage.nearLimit) continue;
@@ -743,27 +744,32 @@ class Ledger {
     }
   }
 
-  Future<Uint8List?> delete(LedgerRow row) async =>
-      (await _database).transaction((tx) async {
-        final id = row['id'];
-        final linked = await tx.rawQuery(
-          'SELECT 1 FROM split_group_entries WHERE entry = ? UNION ALL SELECT 1 FROM entry_reversals WHERE entry = ? LIMIT 1',
-          [id, id],
-        );
-        if (linked.isNotEmpty) throw StateError('Use the linked reversal flow');
-        final images = await tx.query(
-          'receipts',
-          columns: ['image'],
-          where: 'entry = ?',
-          whereArgs: [id],
-        );
-        await tx.delete('entries', where: 'id = ?', whereArgs: [id]);
-        return images.isEmpty ? null : images.single['image'] as Uint8List;
-      });
+  Future<Uint8List?> delete(
+    LedgerRow row,
+  ) async => (await _database).transaction((tx) async {
+    final id = row['id'];
+    final linked = await tx.rawQuery(
+      'SELECT 1 FROM split_group_entries WHERE entry = ? UNION ALL SELECT 1 FROM entry_reversals WHERE entry = ? LIMIT 1',
+      [id, id],
+    );
+    if (linked.isNotEmpty) throw StateError('Use the linked reversal flow');
+    final images = await tx.query(
+      'receipts',
+      columns: ['image'],
+      where: 'entry = ?',
+      whereArgs: [id],
+    );
+    await tx.delete('entries', where: 'id = ?', whereArgs: [id]);
+    return images.isEmpty ? null : images.single['image'] as Uint8List;
+  });
 
   Future<void> restore(LedgerRow row, {Uint8List? receipt}) async {
+    if (row['reversed_at'] != null) {
+      throw StateError('Reversed entries cannot be restored from undo');
+    }
+    final values = {...row}..remove('reversed_at');
     await (await _database).transaction((tx) async {
-      await tx.insert('entries', row);
+      await tx.insert('entries', values);
       if (receipt != null) {
         if (!_jpeg(receipt)) {
           throw const FormatException('Invalid receipt image');
@@ -895,7 +901,8 @@ class Ledger {
       }
       final entries = await tx.query(
         'entries',
-        where: 'NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = entries.id)',
+        where:
+            'NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = entries.id)',
         orderBy: 'occurred DESC, id DESC',
         limit: 20,
       );

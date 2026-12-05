@@ -41,10 +41,11 @@ class S {
   String get nextMeal => t('Next meal', 'ඊළඟ ආහාරය');
   String get sevenDayExpenses => t('7-day expenses', 'දින 7 වියදම්');
   String get recentTransactions => t('Recent transactions', 'මෑත ගනුදෙනු');
-  String get noTransactions =>
-      t('No transactions yet.', 'තවම ගනුදෙනු නොමැත.');
-  String get addWalletPrompt =>
-      t('Add a wallet to start tracking.', 'ආරම්භ කිරීමට පසුම්බියක් එක් කරන්න.');
+  String get noTransactions => t('No transactions yet.', 'තවම ගනුදෙනු නොමැත.');
+  String get addWalletPrompt => t(
+    'Add a wallet to start tracking.',
+    'ආරම්භ කිරීමට පසුම්බියක් එක් කරන්න.',
+  );
   String get noWallets => t('No wallets yet.', 'තවම පසුම්බි නොමැත.');
   String get addWallet => t('Add wallet', 'පසුම්බියක් එක් කරන්න');
   String get editWallet => t('Edit wallet', 'පසුම්බිය සංස්කරණය');
@@ -82,8 +83,10 @@ class S {
   String get reduceMotion => t('Reduce motion', 'චලන අඩු කරන්න');
   String get security => t('Security', 'ආරක්ෂාව');
   String get encryptedBackup => t('Encrypted backup', 'සංකේතනය කළ උපස්ථය');
-  String get tagline =>
-      t('Manage Money. Live Better.', 'මුදල් කළමනාකරණය කරන්න. සතුටින් ජීවත් වන්න.');
+  String get tagline => t(
+    'Manage Money. Live Better.',
+    'මුදල් කළමනාකරණය කරන්න. සතුටින් ජීවත් වන්න.',
+  );
 
   // More menu
   String get reminders => t('Reminders', 'සිහිකැඳවීම්');
@@ -97,10 +100,12 @@ class S {
   String get debts => t('Debts', 'ණය');
   String get bills => t('Bills and subscriptions', 'බිල්පත් සහ දායකත්ව');
   String get splitExpense => t('Split expense', 'වියදම් බෙදීම');
-  String get checkForUpdates => t('Check for updates', 'යාවත්කාලීන පරීක්ෂා කරන්න');
+  String get checkForUpdates =>
+      t('Check for updates', 'යාවත්කාලීන පරීක්ෂා කරන්න');
 
   // Validation & Duplicate detection
-  String get duplicateTitle => t('Similar transaction today', 'අද දින සමාන ගනුදෙනුවක්');
+  String get duplicateTitle =>
+      t('Similar transaction today', 'අද දින සමාන ගනුදෙනුවක්');
   String get duplicateBody => t(
     'An identical transaction was already recorded today. Save anyway?',
     'අද දින මීට සමාන ගනුදෙනුවක් දැනටමත් සටහන් කර ඇත. කෙසේ වෙතත් සුරකින්නද?',
@@ -109,8 +114,10 @@ class S {
   String get enterPositiveAmount =>
       t('Enter a positive amount', 'ධන අගයක් ඇතුළත් කරන්න');
   String get enterName => t('Enter a name', 'නමක් ඇතුළත් කරන්න');
-  String get couldNotSave =>
-      t('Could not save. Please retry.', 'සුරැකීමට නොහැකි විය. නැවත උත්සාහ කරන්න.');
+  String get couldNotSave => t(
+    'Could not save. Please retry.',
+    'සුරැකීමට නොහැකි විය. නැවත උත්සාහ කරන්න.',
+  );
 
   // Budgets & Planning
   String get setSpendingLimit => t('Set spending limit', 'වියදම් සීමාව සකසන්න');
@@ -118,8 +125,7 @@ class S {
   String get thisMonth => t('This month', 'මෙම මාසය');
   String get lastMonth => t('Last month', 'පසුගිය මාසය');
   String get noSpendDays => t('No-spend days', 'වියදම් රහිත දින');
-  String get budgetNotifications =>
-      t('Budget alerts', 'අයවැය අනතුරු ඇඟවීම්');
+  String get budgetNotifications => t('Budget alerts', 'අයවැය අනතුරු ඇඟවීම්');
   String get budgetReached =>
       t('Spending limit reached', 'වියදම් සීමාවට ළඟා විය');
   String get budgetNear => t(
@@ -134,7 +140,8 @@ class S {
   String get targetDate => t('Target date', 'ඉලක්ක දිනය');
   String get reserveFromWallet =>
       t('Reserve from wallet (optional)', 'පසුම්බියෙන් වෙන් කරන්න (විකල්ප)');
-  String get noWalletReservation => t('No wallet link', 'පසුම්බි සම්බන්ධයක් නැත');
+  String get noWalletReservation =>
+      t('No wallet link', 'පසුම්බි සම්බන්ධයක් නැත');
   String get sixMonthReport =>
       t('Six-month savings report', 'මාස හයක ඉතුරුම් වාර්තාව');
   String get recentMovements => t('Recent movements', 'මෑත චලනයන්');

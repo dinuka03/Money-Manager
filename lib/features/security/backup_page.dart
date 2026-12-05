@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../l10n/app_l10n.dart';
 import '../ledger/ledger.dart';
 import '../reminders/reminder_bridge.dart';
 import 'security_page.dart';
@@ -202,7 +201,11 @@ Map<String, Object?> validateBackupSettings(Object? values) {
           (values.length != 5 || !values.containsKey('lang')))) {
     throw const FormatException('Invalid settings');
   }
-  for (final key in ['mode', 'accent', if (values.containsKey('lang')) 'lang']) {
+  for (final key in [
+    'mode',
+    'accent',
+    if (values.containsKey('lang')) 'lang',
+  ]) {
     final value = values[key];
     if (value is! int || value < 0 || value > 2) {
       throw const FormatException('Invalid setting');

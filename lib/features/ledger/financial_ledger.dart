@@ -211,9 +211,7 @@ extension FinancialLedger on Ledger {
           'wallet': wallet,
           'amount': part.amount,
           'category': part.category,
-          'note': trimmed.isEmpty
-              ? 'Split expense'
-              : 'Split expense: $trimmed',
+          'note': trimmed.isEmpty ? 'Split expense' : 'Split expense: $trimmed',
           'occurred': time,
         });
         await tx.insert('split_group_entries', {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/app_l10n.dart';
 import 'reminder_bridge.dart';
 
 class RemindersPage extends ConsumerStatefulWidget {
@@ -60,8 +61,10 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Reminders')),
+  Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
+    return Scaffold(
+    appBar: AppBar(title: Text(s.reminders)),
     body: ref
         .watch(remindersProvider)
         .when(
@@ -69,7 +72,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
           error: (_, _) => Center(
             child: TextButton(
               onPressed: () => ref.invalidate(remindersProvider),
-              child: const Text('Could not load reminders. Retry'),
+              child: Text(s.retry),
             ),
           ),
           data: (data) {
@@ -83,30 +86,30 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
               padding: const EdgeInsets.all(16),
               children: [
                 ListTile(
-                  title: const Text('Android notifications'),
+                  title: Text(s.t('Android notifications', 'Android දැනුම්දීම්')),
                   subtitle: Text(
                     canNotify
-                        ? 'Allowed'
-                        : 'Allow notifications to receive reminders',
+                        ? s.t('Allowed', 'අවසර ඇත')
+                        : s.t('Allow notifications to receive reminders', 'සිහිකැඳවීම් ලබා ගැනීමට දැනුම්දීම්වලට අවසර දෙන්න'),
                   ),
                   trailing: TextButton(
                     onPressed: saving ? null : () => call('notifications'),
-                    child: const Text('Manage'),
+                    child: Text(s.t('Manage', 'කළමනාකරණය')),
                   ),
                 ),
                 if (!exact)
                   ListTile(
-                    title: const Text('Precise timing'),
-                    subtitle: const Text(
-                      'Android may delay reminders without alarm access.',
+                    title: Text(s.t('Precise timing', 'නිවැරදි වේලාව')),
+                    subtitle: Text(
+                      s.t('Android may delay reminders without alarm access.', 'එලාම් අවසරය නැතිව Android සිහිකැඳවීම් ප්‍රමාද කළ හැක.'),
                     ),
                     trailing: TextButton(
                       onPressed: saving ? null : () => call('exact'),
-                      child: const Text('Manage'),
+                      child: Text(s.t('Manage', 'කළමනාකරණය')),
                     ),
                   ),
                 SwitchListTile(
-                  title: const Text('Quick access notification'),
+                  title: Text(s.t('Quick access notification', 'ඉක්මන් ප්‍රවේශ දැනුම්දීම')),
                   value: quick,
                   onChanged: saving
                       ? null
@@ -116,9 +119,9 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                         }),
                 ),
                 SwitchListTile(
-                  title: const Text('Hide amounts in notifications'),
-                  subtitle: const Text(
-                    'Applies to quick access and the daily summary.',
+                  title: Text(s.t('Hide amounts in notifications', 'දැනුම්දීම්වල මුදල් අගයන් සඟවන්න')),
+                  subtitle: Text(
+                    s.t('Applies to quick access and the daily summary.', 'ඉක්මන් ප්‍රවේශයට සහ දෛනික සාරාංශයට අදාළ වේ.'),
                   ),
                   value: hidden,
                   onChanged: saving
@@ -130,14 +133,14 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                 ),
                 DropdownButtonFormField<int>(
                   initialValue: data['snoozeMinutes'] as int? ?? 10,
-                  decoration: const InputDecoration(
-                    labelText: 'Snooze duration',
+                  decoration: InputDecoration(
+                    labelText: s.t('Snooze duration', 'කල් දැමීමේ කාලය'),
                   ),
                   items: [
                     for (final minutes in [5, 10, 15, 30])
                       DropdownMenuItem(
                         value: minutes,
-                        child: Text('$minutes minutes'),
+                        child: Text(s.t('$minutes minutes', 'මිනිත්තු $minutes')),
                       ),
                   ],
                   onChanged: saving
@@ -148,13 +151,13 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                 FilledButton.icon(
                   onPressed: saving ? null : () => edit(),
                   icon: const Icon(Icons.add_alarm),
-                  label: const Text('New reminder'),
+                  label: Text(s.t('New reminder', 'නව සිහිකැඳවීම')),
                 ),
                 for (final row in rows)
                   ListTile(
                     title: Text(row['title'] as String),
                     subtitle: Text(
-                      '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? 'Daily' : 'Selected days'}',
+                      '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? s.periodLabel('daily') : s.t('Selected days', 'තෝරාගත් දින')}',
                     ),
                     onTap: saving ? null : () => edit(row),
                     trailing: Switch(
@@ -169,7 +172,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
             );
           },
         ),
-  );
+    );
+  }
 }
 
 class _ReminderForm extends StatefulWidget {
@@ -191,9 +195,13 @@ class _ReminderFormState extends State<_ReminderForm> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
+    final weekdays = MaterialLocalizations.of(context).narrowWeekdays;
     final time = TimeOfDay(hour: minute ~/ 60, minute: minute % 60);
     return AlertDialog(
-      title: Text(widget.row == null ? 'New reminder' : 'Edit reminder'),
+      title: Text(widget.row == null
+          ? s.t('New reminder', 'නව සිහිකැඳවීම')
+          : s.t('Edit reminder', 'සිහිකැඳවීම සංස්කරණය')),
       scrollable: true,
       content: Form(
         key: form,
@@ -202,10 +210,10 @@ class _ReminderFormState extends State<_ReminderForm> {
           children: [
             TextFormField(
               initialValue: title,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: s.t('Name', 'නම')),
               maxLength: 60,
               validator: (value) =>
-                  (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+                  (value ?? '').trim().isEmpty ? s.enterName : null,
               onSaved: (value) => title = value!.trim(),
             ),
             OutlinedButton.icon(
@@ -224,7 +232,7 @@ class _ReminderFormState extends State<_ReminderForm> {
             Wrap(
               spacing: 6,
               children: [
-                for (final (index, label) in [
+                for (final (index, label) in (s.si ? [...weekdays.skip(1), weekdays.first] : [
                   'Mon',
                   'Tue',
                   'Wed',
@@ -232,7 +240,7 @@ class _ReminderFormState extends State<_ReminderForm> {
                   'Fri',
                   'Sat',
                   'Sun',
-                ].indexed)
+                ]).indexed)
                   FilterChip(
                     label: Text(label),
                     selected: (days & (1 << index)) != 0,
@@ -241,12 +249,12 @@ class _ReminderFormState extends State<_ReminderForm> {
               ],
             ),
             SwitchListTile(
-              title: const Text('Sound'),
+              title: Text(s.t('Sound', 'ශබ්දය')),
               value: sound,
               onChanged: (value) => setState(() => sound = value),
             ),
             SwitchListTile(
-              title: const Text('Vibration'),
+              title: Text(s.t('Vibration', 'කම්පනය')),
               value: vibration,
               onChanged: (value) => setState(() => vibration = value),
             ),
@@ -256,7 +264,7 @@ class _ReminderFormState extends State<_ReminderForm> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(s.cancel),
         ),
         FilledButton(
           onPressed: days == 0
@@ -274,7 +282,7 @@ class _ReminderFormState extends State<_ReminderForm> {
                     'vibration': vibration,
                   });
                 },
-          child: const Text('Save'),
+          child: Text(s.save),
         ),
       ],
     );

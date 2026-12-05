@@ -60,11 +60,15 @@ extension FinancialExtensions on Ledger {
     await db.execute('''CREATE TABLE entry_reversals (
       entry INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
       reversed_at INTEGER NOT NULL)''');
-    await db.execute('''CREATE TABLE split_groups (
-      id INTEGER PRIMARY KEY, note TEXT NOT NULL, occurred INTEGER NOT NULL)''');
-    await db.execute('''CREATE TABLE split_group_entries (
+    await db.execute(
+      '''CREATE TABLE split_groups (
+      id INTEGER PRIMARY KEY, note TEXT NOT NULL, occurred INTEGER NOT NULL)''',
+    );
+    await db.execute(
+      '''CREATE TABLE split_group_entries (
       entry INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
-      split_group INTEGER NOT NULL REFERENCES split_groups(id) ON DELETE CASCADE)''');
+      split_group INTEGER NOT NULL REFERENCES split_groups(id) ON DELETE CASCADE)''',
+    );
     await db.execute(
       'CREATE INDEX split_group_entries_group ON split_group_entries(split_group)',
     );
@@ -75,7 +79,9 @@ extension FinancialExtensions on Ledger {
     await db.execute('''CREATE TABLE bill_payment_archive (
       entry INTEGER PRIMARY KEY REFERENCES entries(id),
       bill INTEGER NOT NULL REFERENCES bills(id), due TEXT NOT NULL)''');
-    await db.execute('CREATE INDEX bill_payment_archive_bill ON bill_payment_archive(bill)');
+    await db.execute(
+      'CREATE INDEX bill_payment_archive_bill ON bill_payment_archive(bill)',
+    );
     await db.execute('DROP VIEW money_activity');
     await db.execute(
       '''CREATE VIEW money_activity (kind, wallet, category, amount, occurred, wallet_delta) AS
@@ -253,7 +259,11 @@ extension FinancialExtensions on Ledger {
 
   Future<void> reverseBillPayment(int entryId) async {
     await (await _database).transaction((tx) async {
-      final reversals = await tx.query('entry_reversals', where: 'entry = ?', whereArgs: [entryId]);
+      final reversals = await tx.query(
+        'entry_reversals',
+        where: 'entry = ?',
+        whereArgs: [entryId],
+      );
       if (reversals.isNotEmpty) return;
       final rows = await tx.rawQuery(
         '''SELECT p.bill, p.due, b.first_due, b.frequency, b.ordinal, b.active
@@ -293,7 +303,9 @@ extension FinancialExtensions on Ledger {
             whereArgs: [payment['bill']],
           );
         } else {
-          throw StateError('Only the latest payment of an active schedule can be reversed');
+          throw StateError(
+            'Only the latest payment of an active schedule can be reversed',
+          );
         }
       } else {
         throw StateError('Payment schedule cannot be reopened');

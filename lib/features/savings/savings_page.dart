@@ -12,7 +12,11 @@ final _goals = FutureProvider.autoDispose(
 class SavingsPage extends ConsumerWidget {
   const SavingsPage({super.key});
 
-  Future<void> _plan(BuildContext context, WidgetRef ref, LedgerRow goal) async {
+  Future<void> _plan(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerRow goal,
+  ) async {
     final ledger = ref.read(ledgerProvider);
     final wallets = (await ledger.snapshot()).wallets;
     if (!context.mounted) return;
@@ -31,40 +35,75 @@ class SavingsPage extends ConsumerWidget {
               DropdownButtonFormField<int>(
                 initialValue: wallet,
                 isExpanded: true,
-                decoration: InputDecoration(labelText: s.t('Reserve in wallet', 'පසුම්බියේ වෙන් කරන්න')),
+                decoration: InputDecoration(
+                  labelText: s.t('Reserve in wallet', 'පසුම්බියේ වෙන් කරන්න'),
+                ),
                 items: [
-                  DropdownMenuItem(child: Text(s.t('No linked wallet', 'සම්බන්ධ පසුම්බියක් නැත'))),
+                  DropdownMenuItem(
+                    child: Text(
+                      s.t('No linked wallet', 'සම්බන්ධ පසුම්බියක් නැත'),
+                    ),
+                  ),
                   for (final row in wallets)
-                    DropdownMenuItem(value: row['id'] as int, child: Text(row['name'] as String)),
+                    DropdownMenuItem(
+                      value: row['id'] as int,
+                      child: Text(row['name'] as String),
+                    ),
                 ],
                 onChanged: (value) => wallet = value,
               ),
               TextButton(
                 onPressed: () async {
                   final selected = await showDatePicker(
-                    context: context, initialDate: date ?? DateTime.now(),
-                    firstDate: DateTime(1900), lastDate: DateTime(2100, 12, 31),
+                    context: context,
+                    initialDate: date ?? DateTime.now(),
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime(2100, 12, 31),
                   );
-                  if (context.mounted && selected != null) update(() => date = selected);
+                  if (context.mounted && selected != null) {
+                    update(() => date = selected);
+                  }
                 },
-                child: Text(date == null ? s.t('Set target date', 'ඉලක්ක දිනය සකසන්න') : financialDay(date!)),
+                child: Text(
+                  date == null
+                      ? s.t('Set target date', 'ඉලක්ක දිනය සකසන්න')
+                      : financialDay(date!),
+                ),
               ),
-              if (date != null) TextButton(onPressed: () => update(() => date = null), child: Text(s.t('Clear date', 'දිනය ඉවත් කරන්න'))),
+              if (date != null)
+                TextButton(
+                  onPressed: () => update(() => date = null),
+                  child: Text(s.t('Clear date', 'දිනය ඉවත් කරන්න')),
+                ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(s.save)),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.save),
+            ),
           ],
         ),
       ),
     );
     if (accepted != true || !context.mounted) return;
     try {
-      await ledger.updateSavingsGoalMeta(goal['id'] as int, targetDate: date == null ? null : financialDay(date!), wallet: wallet);
+      await ledger.updateSavingsGoalMeta(
+        goal['id'] as int,
+        targetDate: date == null ? null : financialDay(date!),
+        wallet: wallet,
+      );
       if (context.mounted) ref.invalidate(_goals);
     } catch (_) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.couldNotSave)));
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(s.couldNotSave)));
+      }
     }
   }
 
@@ -171,96 +210,109 @@ class SavingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppL10n.of(context);
     return Scaffold(
-    appBar: AppBar(title: Text(s.savings)),
-    body: ref
-        .watch(_goals)
-        .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: TextButton(
-              onPressed: () => ref.invalidate(_goals),
-              child: const Text('Could not load savings. Retry'),
+      appBar: AppBar(title: Text(s.savings)),
+      body: ref
+          .watch(_goals)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: TextButton(
+                onPressed: () => ref.invalidate(_goals),
+                child: const Text('Could not load savings. Retry'),
+              ),
             ),
-          ),
-          data: (rows) => ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: rows.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Track how much you have set aside. Wallet balances stay the same.',
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed: () => edit(context, ref),
-                      icon: const Icon(Icons.add),
-                      label: Text(s.newGoal),
-                    ),
-                    TextButton(
-                      onPressed: () => _report(context, ref),
-                      child: const Text('Six-month savings report'),
-                    ),
-                  ],
-                );
-              }
-              final row = rows[index - 1];
-              final target = row['target'] as int;
-              final saved = row['saved'] as int;
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+            data: (rows) => ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        row['title'] as String,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      const Text(
+                        'Track how much you have set aside. Wallet balances stay the same.',
                       ),
-                      Text('${lkr(saved)} of ${lkr(target)}'),
-                      if (row['target_date'] != null)
-                        Text(s.t("Target date ${row['target_date']}", "ඉලක්ක දිනය ${row['target_date']}")),
-                      if (row['wallet_name'] != null)
-                        Text(s.t("${lkr(saved)} reserved in ${row['wallet_name']}", "${row['wallet_name']} හි ${lkr(saved)} වෙන් කර ඇත")),
                       const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: (saved / target).clamp(0.0, 1.0).toDouble(),
-                        semanticsLabel: 'Goal progress',
+                      FilledButton.icon(
+                        onPressed: () => edit(context, ref),
+                        icon: const Icon(Icons.add),
+                        label: Text(s.newGoal),
                       ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          TextButton(
-                            onPressed: () => edit(context, ref, row: row),
-                            child: Text(s.contribute),
-                          ),
-                          TextButton(
-                            onPressed: saved == 0
-                                ? null
-                                : () => edit(
-                                    context,
-                                    ref,
-                                    row: row,
-                                    withdraw: true,
-                                  ),
-                            child: Text(s.withdraw),
-                          ),
-                          TextButton(
-                            onPressed: () => _report(context, ref, goal: row),
-                            child: const Text('Recent movements'),
-                          ),
-                          TextButton(onPressed: () => _plan(context, ref, row), child: Text(s.t('Goal plan', 'ඉලක්ක සැලැස්ම'))),
-                        ],
+                      TextButton(
+                        onPressed: () => _report(context, ref),
+                        child: const Text('Six-month savings report'),
                       ),
                     ],
+                  );
+                }
+                final row = rows[index - 1];
+                final target = row['target'] as int;
+                final saved = row['saved'] as int;
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          row['title'] as String,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text('${lkr(saved)} of ${lkr(target)}'),
+                        if (row['target_date'] != null)
+                          Text(
+                            s.t(
+                              "Target date ${row['target_date']}",
+                              "ඉලක්ක දිනය ${row['target_date']}",
+                            ),
+                          ),
+                        if (row['wallet_name'] != null)
+                          Text(
+                            s.t(
+                              "${lkr(saved)} reserved in ${row['wallet_name']}",
+                              "${row['wallet_name']} හි ${lkr(saved)} වෙන් කර ඇත",
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: (saved / target).clamp(0.0, 1.0).toDouble(),
+                          semanticsLabel: 'Goal progress',
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () => edit(context, ref, row: row),
+                              child: Text(s.contribute),
+                            ),
+                            TextButton(
+                              onPressed: saved == 0
+                                  ? null
+                                  : () => edit(
+                                      context,
+                                      ref,
+                                      row: row,
+                                      withdraw: true,
+                                    ),
+                              child: Text(s.withdraw),
+                            ),
+                            TextButton(
+                              onPressed: () => _report(context, ref, goal: row),
+                              child: const Text('Recent movements'),
+                            ),
+                            TextButton(
+                              onPressed: () => _plan(context, ref, row),
+                              child: Text(s.t('Goal plan', 'ඉලක්ක සැලැස්ම')),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
     );
   }
 }

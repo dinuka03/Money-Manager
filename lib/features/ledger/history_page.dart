@@ -116,7 +116,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               controller: search,
               maxLength: 120,
               decoration: InputDecoration(
-                labelText: s.t('Search category or note', 'ප්‍රවර්ගය හෝ සටහන සොයන්න'),
+                labelText: s.t(
+                  'Search category or note',
+                  'ප්‍රවර්ගය හෝ සටහන සොයන්න',
+                ),
                 counterText: '',
                 suffixIcon: IconButton(
                   tooltip: s.search,
@@ -137,7 +140,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   DropdownButton<EntryKind>(
                     value: kind,
                     items: [
-                      DropdownMenuItem(child: Text(s.t('All types', 'සියලු වර්ග'))),
+                      DropdownMenuItem(
+                        child: Text(s.t('All types', 'සියලු වර්ග')),
+                      ),
                       for (final value in EntryKind.values)
                         DropdownMenuItem(
                           value: value,
@@ -155,7 +160,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 DropdownButton<int>(
                   value: wallet,
                   items: [
-                    DropdownMenuItem(child: Text(s.t('All wallets', 'සියලු පසුම්බි'))),
+                    DropdownMenuItem(
+                      child: Text(s.t('All wallets', 'සියලු පසුම්බි')),
+                    ),
                     for (final row in widget.wallets)
                       DropdownMenuItem(
                         value: row['id'] as int,
@@ -207,7 +214,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       onPressed: () => load(),
                       child: Text(
                         failed
-                            ? s.t('Retry loading history', 'ඉතිහාසය නැවත පූරණය කරන්න')
+                            ? s.t(
+                                'Retry loading history',
+                                'ඉතිහාසය නැවත පූරණය කරන්න',
+                              )
                             : s.t('Load more', 'තවත් පූරණය කරන්න'),
                       ),
                     );
@@ -215,7 +225,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   return rows.isEmpty
                       ? Center(
                           child: Text(
-                            s.t('No matching transactions', 'ගැලපෙන ගනුදෙනු නොමැත'),
+                            s.t(
+                              'No matching transactions',
+                              'ගැලපෙන ගනුදෙනු නොමැත',
+                            ),
                           ),
                         )
                       : const SizedBox.shrink();

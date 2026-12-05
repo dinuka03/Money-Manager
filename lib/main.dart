@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,7 +37,7 @@ class MoneyTrack extends StatefulWidget {
   State<MoneyTrack> createState() => _MoneyTrackState();
 }
 
-class _MoneyTrackState extends State<MoneyTrack> {
+class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
   final protection = GlobalKey<ProtectionGateState>();
   late int mode = widget.prefs.getInt('mode') ?? 0;
   late int accent = widget.prefs.getInt('accent') ?? 0;
@@ -49,6 +50,23 @@ class _MoneyTrackState extends State<MoneyTrack> {
     2 => true,
     _ => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'si',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (lang == 0) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   ThemeData theme(bool dark) {
     final surface = dark ? Colors.black : Colors.white;
@@ -192,14 +210,16 @@ class _MoneyTrackState extends State<MoneyTrack> {
     si: isSinhala,
     child: MaterialApp(
       title: 'MoneyTrack',
+      locale: Locale(isSinhala ? 'si' : 'en'),
+      supportedLocales: const [Locale('en'), Locale('si')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: theme(false),
       darkTheme: theme(true),
       themeMode: ThemeMode.values[mode],
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          disableAnimations:
-              reduced || MediaQuery.disableAnimationsOf(context),
+          disableAnimations: reduced || MediaQuery.disableAnimationsOf(context),
         ),
         child: Platform.isAndroid
             ? ProtectionGate(key: protection, child: child!)
@@ -279,7 +299,10 @@ class _DashboardState extends ConsumerState<Dashboard>
       if (route == null || !mounted) return;
       if (route == 'planner' || route == 'budgets') {
         await Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => route == 'planner' ? const PlannerPage() : const BudgetsPage()),
+          MaterialPageRoute(
+            builder: (_) =>
+                route == 'planner' ? const PlannerPage() : const BudgetsPage(),
+          ),
         );
         return;
       }
@@ -412,14 +435,16 @@ class _DashboardState extends ConsumerState<Dashboard>
         return;
       }
       if (row == null) {
-        final duplicate = await ref.read(ledgerProvider).hasDuplicateEntry(
-          kind: draft.kind,
-          wallet: draft.wallet,
-          amount: draft.amount,
-          category: draft.category,
-          date: draft.date,
-          target: draft.target,
-        );
+        final duplicate = await ref
+            .read(ledgerProvider)
+            .hasDuplicateEntry(
+              kind: draft.kind,
+              wallet: draft.wallet,
+              amount: draft.amount,
+              category: draft.category,
+              date: draft.date,
+              target: draft.target,
+            );
         if (!mounted) return;
         if (duplicate) {
           final s = AppL10n.of(context);
@@ -470,9 +495,7 @@ class _DashboardState extends ConsumerState<Dashboard>
           final first = hit.first;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                first.reached ? s.budgetReached : s.budgetNear,
-              ),
+              content: Text(first.reached ? s.budgetReached : s.budgetNear),
             ),
           );
         }
@@ -663,9 +686,14 @@ class _DashboardState extends ConsumerState<Dashboard>
                 Card(
                   child: ListTile(
                     title: Text(row['name'] as String),
-                    subtitle: Text(widget.hidden || (row['reserved'] as int? ?? 0) == 0
-                      ? row['type'] as String
-                      : s.t("${row['type']} · ${lkr(row['reserved'] as int)} reserved", "${row['type']} · ${lkr(row['reserved'] as int)} වෙන් කර ඇත")),
+                    subtitle: Text(
+                      widget.hidden || (row['reserved'] as int? ?? 0) == 0
+                          ? row['type'] as String
+                          : s.t(
+                              "${row['type']} · ${lkr(row['reserved'] as int)} reserved",
+                              "${row['type']} · ${lkr(row['reserved'] as int)} වෙන් කර ඇත",
+                            ),
+                    ),
                     onTap: () => wallet(row),
                     trailing: Text(
                       widget.hidden ? '••••' : lkr(row['balance'] as int),
@@ -827,7 +855,10 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ),
                     subtitle: Text(
                       upcoming == null
-                          ? s.t('Manage your meal schedule', 'ආහාර කාලසටහන කළමනාකරණය කරන්න')
+                          ? s.t(
+                              'Manage your meal schedule',
+                              'ආහාර කාලසටහන කළමනාකරණය කරන්න',
+                            )
                           : '${upcoming.title} at ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -854,7 +885,12 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ],
               ),
               if (data.entries.isEmpty)
-                Text(s.t('Your transactions will appear here.', 'ඔබගේ ගනුදෙනු මෙහි දිස්වනු ඇත.')),
+                Text(
+                  s.t(
+                    'Your transactions will appear here.',
+                    'ඔබගේ ගනුදෙනු මෙහි දිස්වනු ඇත.',
+                  ),
+                ),
               for (final row in data.entries)
                 Card(
                   child: ListTile(
