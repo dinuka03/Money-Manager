@@ -60,7 +60,7 @@ void main() {
     await ledger.dispose();
     final migrated = await databaseFactoryFfi.openDatabase(path);
     addTearDown(migrated.close);
-    expect(await migrated.getVersion(), 8);
+    expect(await migrated.getVersion(), 9);
     expect((await migrated.query('budgets')).single['amount'], 3210);
   });
 }

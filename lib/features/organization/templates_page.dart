@@ -30,8 +30,7 @@ class TemplatesPage extends ConsumerWidget {
     ];
     final form = GlobalKey<FormState>();
     var title = existing?['title'] as String? ?? '';
-    var wallet =
-        existing?['wallet'] as int? ?? (wallets.first['id'] as int);
+    var wallet = existing?['wallet'] as int? ?? (wallets.first['id'] as int);
     var category = existing?['category'] as String? ?? categories.first;
     var amount = existing?['amount'] as int? ?? 0;
     var note = existing?['note'] as String? ?? '';
@@ -88,10 +87,7 @@ class TemplatesPage extends ConsumerWidget {
                   for (final c in categories)
                     DropdownMenuItem(
                       value: c,
-                      child: Text(
-                        s.category(c),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(s.category(c), overflow: TextOverflow.ellipsis),
                     ),
                 ],
                 onChanged: (v) => category = v!,

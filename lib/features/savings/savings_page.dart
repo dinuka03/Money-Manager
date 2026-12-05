@@ -286,7 +286,8 @@ class SavingsPage extends ConsumerWidget {
                                   ],
                                 ),
                                 Text(
-                                  '${lkr(saved)} of ${lkr(target)} · ${lkr(remaining)} ${s.t('left', 'ඉතිරි')}',
+                                  '${lkr(saved)} of ${lkr(target)} · '
+                                  '${lkr(remaining)} ${s.t('left', 'ඉතිරි')}',
                                 ),
                                 if (row['target_date'] != null)
                                   Text(

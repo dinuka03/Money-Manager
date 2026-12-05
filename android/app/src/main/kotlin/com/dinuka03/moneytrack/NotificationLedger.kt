@@ -257,13 +257,19 @@ internal object NotificationLedger {
         return db.use {
             it.beginTransaction()
             try {
+                var found = false
                 val entryId: Long? = it.rawQuery(
                     "SELECT entry_id FROM notification_entries WHERE occurrence_key = ?",
                     arrayOf(occurrenceKey),
                 ).use { cursor ->
-                    if (!cursor.moveToFirst()) return@use false
-                    if (cursor.isNull(0)) null else cursor.getLong(0)
+                    if (cursor.moveToFirst()) {
+                        found = true
+                        if (cursor.isNull(0)) null else cursor.getLong(0)
+                    } else {
+                        null
+                    }
                 }
+                if (!found) return@use false
                 if (entryId != null) {
                     val hasLinks = it.rawQuery(
                         """SELECT 1 FROM refunds WHERE original = ?

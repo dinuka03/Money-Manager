@@ -103,6 +103,9 @@ void main() {
       await previous.dispose();
       final raw = await databaseFactoryFfi.openDatabase(path);
       for (final table in [
+        'notification_entries',
+        'expense_templates',
+        'planner_tasks',
         'bill_payment_archive',
         'savings_goal_meta',
         'split_group_entries',
@@ -137,6 +140,9 @@ void main() {
       await ledger.saveReceipt(id, receipt);
       final legacy = await ledger.backupRows();
       for (final table in [
+        'notification_entries',
+        'expense_templates',
+        'planner_tasks',
         'bill_payment_archive',
         'savings_goal_meta',
         'split_group_entries',

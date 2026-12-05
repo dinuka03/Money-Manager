@@ -10,10 +10,7 @@ void main() {
   Future<Ledger> openMemoryLedger(String suffix) async {
     final dir = await Directory.systemTemp.createTemp('moneytrack_p2_');
     addTearDown(() => dir.delete(recursive: true));
-    return Ledger(
-      factory: databaseFactoryFfi,
-      path: '${dir.path}/$suffix.db',
-    );
+    return Ledger(factory: databaseFactoryFfi, path: '${dir.path}/$suffix.db');
   }
 
   test('planner tasks support create, edit, toggle and delete', () async {

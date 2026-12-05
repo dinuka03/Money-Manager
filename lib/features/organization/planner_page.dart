@@ -64,9 +64,7 @@ class PlannerPage extends ConsumerWidget {
                 TextFormField(
                   initialValue: title,
                   maxLength: 100,
-                  decoration: InputDecoration(
-                    labelText: s.t('Task', 'කාර්යය'),
-                  ),
+                  decoration: InputDecoration(labelText: s.t('Task', 'කාර්යය')),
                   validator: (v) =>
                       (v ?? '').trim().isEmpty ? s.enterName : null,
                   onSaved: (v) => title = v!.trim(),
