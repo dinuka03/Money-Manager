@@ -1,5 +1,30 @@
 # Development status
 
+## Build 10 Phase 03 Final Stability, Signing and Release Preparation
+
+[Android verification run 47555545896](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896) passed on application commit `3101d6a` (target version `1.0.0+10`, schema 9, `com.dinuka03.moneytrack`).
+
+- **Code & CI Fixes**:
+  - Synced the saved language preference (`lang`) to Android `Reminders` on app startup and after encrypted backup restore in [main.dart](file:///d:/Project/Money%20Track/lib/main.dart) so Sinhala notifications work immediately across restarts and restores.
+  - Upgraded GitHub Actions in [android.yml](file:///d:/Project/Money%20Track/.github/workflows/android.yml) from Node.js 20 actions (`actions/cache@v4`, `actions/upload-artifact@v4`, `actions/download-artifact@v4`) to Node.js 24-compatible versions (`actions/cache@v5`, `actions/upload-artifact@v6`, `actions/download-artifact@v7`), eliminating the Node.js 20 deprecation warnings.
+  - Fixed the `sign` job artifact upload in [android.yml](file:///d:/Project/Money%20Track/.github/workflows/android.yml) from `signed/*.apk` to `signed/` so `SHA256SUMS` is included for `draft-release.yml`, and added `wc -c signed/*.apk` logging.
+  - Added [phase03_test.dart](file:///d:/Project/Money%20Track/test/phase03_test.dart) covering duplicate transaction detection, isolated legacy split-expense reversal (without heuristic inference), English/Sinhala `AppL10n` strings, and budget 80%/100% thresholds.
+- **Owner Physical-Device Testing (14 of 18 passed, 0 failures)**:
+  - **Passed (14)**: More page colored icons, Wallets redesign, Bottom navigation colors, Interactive bar chart, Donut chart, Spending calendar, Calculator keypad, Notification Quick Income, Notification Quick Expense, Notification Quick Transfer, Meal reminder Yes/No, Direct notification meal expense entry, Automatic wallet balance updates, PIN and fingerprint security.
+  - **Pending physical-device verification (4)**: Duplicate transaction protection, Editable Planner, Transaction Search, Sinhala notifications.
+
+| Artifact | Compressed ZIP bytes | Decimal MB |
+| --- | ---: | ---: |
+| Installable optimized test APKs (`arm64-v8a` + `armeabi-v7a`) | 18,314,633 | 18.31 |
+| Unsigned optimized candidates (`arm64-v8a` + `armeabi-v7a`) | 18,244,577 | 18.24 |
+| Universal debug APK | 71,723,593 | 71.72 |
+| Phase 01–03 screen renders (32 PNGs) | 3,357,247 | 3.36 |
+| ARM64 size analysis | 823,140 | 0.82 |
+
+[Installable optimized APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896/artifacts/15947448914) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896/artifacts/15948051374) · [Universal debug](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896/artifacts/15947841503) · [Screen renders](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896/artifacts/15946973791) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47555545896/artifacts/15947956750)
+
+`origin/main` remains unchanged at `14f8085`. Permanent owner signing (`android-signing` environment provisioning), physical-device verification of the remaining 4 checks, and same-certificate upgrade testing remain pending owner action.
+
 ## Build 10 Phase 02 Smart Notifications and Feature Improvements
 
 Build `1.0.0+10` advances the database to schema 9 (`planner_tasks`, `expense_templates`, and `notification_entries` for atomic notification idempotency) with full backward-compatible restore support for Build 7/8/9 backups.
