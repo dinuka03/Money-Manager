@@ -5,6 +5,7 @@ import 'package:moneytrack/features/ledger/ledger.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  // Phase 02 automated SQLite and feature tests.
   sqfliteFfiInit();
 
   Future<Ledger> openMemoryLedger(String suffix) async {
