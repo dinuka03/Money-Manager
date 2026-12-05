@@ -21,3 +21,25 @@ String lkr(int amount) {
   final whole = parts.first.replaceAll(_digitGroups, ',');
   return '${amount < 0 ? '-' : ''}Rs. $whole.${parts.last}';
 }
+
+int? calculatorMinor(String input) {
+  final plain = parseMinor(input);
+  if (plain != null) return plain;
+  final expression = RegExp(r'^([0-9.]+)\s*([+−×÷-])\s*([0-9.]+)$').firstMatch(input.trim());
+  if (expression == null) return null;
+  final left = parseMinor(expression[1]!);
+  final right = parseMinor(expression[3]!);
+  if (left == null || right == null) return null;
+  final a = BigInt.from(left);
+  final b = BigInt.from(right);
+  final hundred = BigInt.from(100);
+  final two = BigInt.from(2);
+  final value = switch (expression[2]) {
+    '+' => a + b,
+    '−' || '-' => a - b,
+    '×' => (a * b + hundred ~/ two) ~/ hundred,
+    '÷' when b != BigInt.zero => (a * hundred + b ~/ two) ~/ b,
+    _ => -BigInt.one,
+  };
+  return value < BigInt.zero || value > BigInt.from(maxMinor) ? null : value.toInt();
+}

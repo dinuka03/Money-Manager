@@ -8,10 +8,11 @@ import 'ledger.dart';
 import 'money.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
-  const HistoryPage({super.key, required this.wallets, this.mealsOnly = false});
+  const HistoryPage({super.key, required this.wallets, this.mealsOnly = false, this.initialWallet});
 
   final List<LedgerRow> wallets;
   final bool mealsOnly;
+  final int? initialWallet;
 
   @override
   ConsumerState<HistoryPage> createState() => _HistoryPageState();
@@ -21,7 +22,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   final search = TextEditingController();
   final rows = <LedgerRow>[];
   EntryKind? kind;
-  int? wallet;
+  late int? wallet = widget.initialWallet;
   DateTimeRange? range;
   String appliedSearch = '';
   bool loading = false;

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/budgets/budgets_page.dart';
+import 'features/budgets/budget.dart';
 import 'features/ledger/history_page.dart';
 import 'features/ledger/ledger.dart';
 import 'features/ledger/money.dart';
@@ -19,6 +20,7 @@ import 'features/organization/planner_page.dart';
 import 'features/organization/spending_report.dart';
 import 'features/updates/update_page.dart';
 import 'features/dashboard/dashboard_panels.dart';
+import 'features/dashboard/section_tiles.dart';
 import 'features/finance/finance_page.dart';
 import 'features/l10n/app_l10n.dart';
 import 'features/security/backup_page.dart';
@@ -86,6 +88,13 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
+        indicatorColor: Color(dark ? 0xff101c17 : 0xffddf8eb),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          size: 23,
+          color: states.contains(WidgetState.selected)
+            ? Color(dark ? 0xff10b981 : 0xff047857)
+            : Color(dark ? 0xffb0b0b0 : 0xff4b5563),
+        )),
       ),
       colorScheme:
           ColorScheme.fromSeed(
@@ -97,8 +106,8 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
             onSurface: text,
             secondaryContainer: Color(dark ? 0xff101c17 : 0xffddf8eb),
             onSecondaryContainer: text,
-            onSurfaceVariant: Color(dark ? 0xffb0b0b0 : 0xff374151),
-            outlineVariant: Color(dark ? 0xff262626 : 0xffd1d5db),
+            onSurfaceVariant: Color(dark ? 0xffb0b0b0 : 0xff6b7280),
+            outlineVariant: Color(dark ? 0xff262626 : 0xffe5e7eb),
             error: Color(dark ? 0xffe5484d : 0xffdc2626),
           ),
       cardTheme: CardThemeData(
@@ -112,15 +121,19 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
   void settings(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (_) => StatefulBuilder(
         builder: (context, refresh) {
           final s = AppL10n.of(context);
           return SafeArea(
             child: ListView(
+              key: const ValueKey('settings-sheet'),
               shrinkWrap: true,
               padding: const EdgeInsets.all(20),
               children: [
                 Text(s.settings, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Text(s.t('Appearance and language', 'පෙනුම සහ භාෂාව'), style: Theme.of(context).textTheme.titleSmall),
                 DropdownButtonFormField<int>(
                   initialValue: lang,
                   decoration: InputDecoration(labelText: s.language),
@@ -160,9 +173,17 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                     refresh(() {});
                   },
                 ),
+                const Divider(),
+                Text(s.t('Privacy and app settings', 'පෞද්ගලිකත්වය සහ යෙදුම් සැකසුම්'), style: Theme.of(context).textTheme.titleSmall),
+                ListTile(
+                  leading: const TintedIcon(Icons.notifications_outlined, Color(0xffeab308)),
+                  title: Text(s.reminders),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersPage())),
+                ),
                 if (Platform.isAndroid) ...[
                   ListTile(
-                    leading: const Icon(Icons.lock_outline),
+                    leading: const TintedIcon(Icons.lock_outline, Color(0xff8b5cf6)),
                     title: Text(s.security),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -175,7 +196,7 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.backup_outlined),
+                    leading: const TintedIcon(Icons.backup_outlined, Color(0xff2563eb)),
                     title: Text(s.encryptedBackup),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -191,6 +212,12 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+                  ),
+                  ListTile(
+                    leading: const TintedIcon(Icons.system_update_outlined, Color(0xff059669)),
+                    title: Text(s.checkForUpdates),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UpdatePage())),
                   ),
                 ],
                 ListTile(
@@ -259,6 +286,8 @@ class Dashboard extends ConsumerStatefulWidget {
 class _DashboardState extends ConsumerState<Dashboard>
     with WidgetsBindingObserver {
   int tab = 0;
+  bool reportsOpened = false;
+  bool entryOpen = false;
 
   @override
   void initState() {
@@ -393,6 +422,21 @@ class _DashboardState extends ConsumerState<Dashboard>
     LedgerRow? row,
     String? initialCategory,
   }) async {
+    if (entryOpen) return;
+    entryOpen = true;
+    try {
+      await _entry(wallets, kind: kind, row: row, initialCategory: initialCategory);
+    } finally {
+      entryOpen = false;
+    }
+  }
+
+  Future<void> _entry(
+    List<LedgerRow> wallets, {
+    EntryKind kind = EntryKind.expense,
+    LedgerRow? row,
+    String? initialCategory,
+  }) async {
     if (wallets.isEmpty) {
       await wallet();
       if (!mounted) return;
@@ -407,16 +451,19 @@ class _DashboardState extends ConsumerState<Dashboard>
     }
     final customCategories = await ref.read(ledgerProvider).customCategories();
     if (!mounted) return;
-    final draft = await showDialog<Draft>(
-      context: context,
+    final recent = await ref.read(ledgerProvider).history();
+    if (!mounted) return;
+    final draft = await Navigator.of(context).push<Draft>(MaterialPageRoute(
+      fullscreenDialog: true,
       builder: (_) => EntryForm(
         wallets: wallets,
         start: kind,
         row: row,
         initialCategory: initialCategory,
         customCategories: customCategories,
+        recent: recent,
       ),
-    );
+    ));
     if (draft != null && mounted) {
       final interval = draft.interval;
       if (interval != null) {
@@ -478,6 +525,7 @@ class _DashboardState extends ConsumerState<Dashboard>
           category: draft.category,
           note: draft.note,
           date: draft.date,
+          receipt: draft.receipt,
         ),
       );
       if (ok && draft.kind == EntryKind.expense && mounted) {
@@ -613,7 +661,10 @@ class _DashboardState extends ConsumerState<Dashboard>
             final data = snapshot.valueOrNull;
             if (data != null) entry(data.wallets);
           } else {
-            setState(() => tab = value);
+            setState(() {
+              tab = value;
+              if (tab == 3) reportsOpened = true;
+            });
           }
         },
         destinations: [
@@ -656,150 +707,64 @@ class _DashboardState extends ConsumerState<Dashboard>
             0,
             (sum, row) => sum + (row['balance'] as int),
           );
-          final totals = Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: const Text('Income this month'),
-                  trailing: Text(lkr(data.income)),
-                ),
-                ListTile(
-                  title: const Text('Expenses this month'),
-                  trailing: Text(lkr(data.expense)),
-                ),
-              ],
-            ),
-          );
           final chart = WeeklyChart(amounts: data.week);
           final children = switch (tab) {
             1 => <Widget>[
-              FilledButton.icon(
-                onPressed: wallet,
-                icon: const Icon(Icons.add),
-                label: const Text('New wallet'),
-              ),
-              if (data.wallets.isEmpty)
-                const Text(
-                  'Create a cash wallet or bank account to get started.',
+              Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: ListTile(
+                  leading: const TintedIcon(Icons.account_balance_wallet_outlined, Color(0xff059669)),
+                  title: Text(s.t('Total wallet balance', 'මුළු පසුම්බි ශේෂය')),
+                  subtitle: Text(widget.hidden ? '••••' : lkr(balance), style: Theme.of(context).textTheme.headlineSmall),
+                  trailing: IconButton(
+                    tooltip: widget.hidden ? s.showBalance : s.hideBalance,
+                    onPressed: widget.toggle,
+                    icon: Icon(widget.hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  ),
                 ),
+              ),
+              FilledButton.icon(onPressed: wallet, icon: const Icon(Icons.add), label: Text(s.t('New wallet', 'නව පසුම්බිය'))),
+              if (data.wallets.isEmpty) Text(s.addWalletPrompt),
               for (final row in data.wallets)
                 Card(
-                  child: ListTile(
-                    title: Text(row['name'] as String),
-                    subtitle: Text(
-                      widget.hidden || (row['reserved'] as int? ?? 0) == 0
-                          ? row['type'] as String
-                          : s.t(
-                              "${row['type']} · ${lkr(row['reserved'] as int)} reserved",
-                              "${row['type']} · ${lkr(row['reserved'] as int)} වෙන් කර ඇත",
-                            ),
-                    ),
-                    onTap: () => wallet(row),
-                    trailing: Text(
-                      widget.hidden ? '••••' : lkr(row['balance'] as int),
-                    ),
-                  ),
-                ),
-            ],
-            3 => <Widget>[
-              Card(
-                child: ListTile(
-                  title: const Text('Spending report'),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => SpendingReport(wallets: data.wallets),
-                    ),
-                  ),
-                ),
-              ),
-              totals,
-              const Text('Expenses over the last seven days'),
-              chart,
-              Card(
-                child: ListTile(
-                  title: const Text('Meal expense report'),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => MealReport(wallets: data.wallets),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            4 => <Widget>[
-              for (final (section, label) in [
-                (FinanceSection.debts, s.debts),
-                (FinanceSection.bills, s.bills),
-                (FinanceSection.split, s.splitExpense),
-              ])
-                Card(
-                  child: ListTile(
-                    title: Text(label),
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => FinancePage(
-                          section: section,
-                          wallets: data.wallets,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ListTile(
+                          leading: TintedIcon(
+                            row['type'] == 'Cash' ? Icons.payments_outlined : Icons.account_balance_outlined,
+                            row['type'] == 'Cash' ? const Color(0xff059669) : const Color(0xff2563eb),
+                          ),
+                          title: Text(row['name'] as String),
+                          subtitle: Text('${row['type']} · ${widget.hidden ? '••••' : lkr(row['balance'] as int)}'),
                         ),
-                      ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Wrap(spacing: 6, children: [
+                            TextButton.icon(onPressed: () => wallet(row), icon: const Icon(Icons.edit_outlined), label: Text(s.editWallet)),
+                            TextButton.icon(
+                              onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HistoryPage(
+                                wallets: data.wallets, initialWallet: row['id'] as int,
+                              ))),
+                              icon: const Icon(Icons.history),
+                              label: Text(s.history),
+                            ),
+                          ]),
+                        ),
+                        if (!widget.hidden && (row['reserved'] as int? ?? 0) > 0)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Text("${lkr(row['reserved'] as int)} reserved"),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-              if (Platform.isAndroid)
-                Card(
-                  child: ListTile(
-                    title: Text(s.checkForUpdates),
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const UpdatePage()),
-                    ),
-                  ),
-                ),
-              for (final (section, label) in [
-                (OrganizationSection.categories, s.categories),
-                (OrganizationSection.recurring, s.recurring),
-                (OrganizationSection.shopping, s.shoppingList),
-                (OrganizationSection.wishlist, s.wishList),
-              ])
-                Card(
-                  child: ListTile(
-                    title: Text(label),
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            OrganizationPage(section: section, title: label),
-                      ),
-                    ),
-                  ),
-                ),
-              Card(
-                child: ListTile(
-                  title: Text(s.t('Daily planner', 'දෛනික සැලසුම')),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const PlannerPage()),
-                  ),
-                ),
-              ),
-              Card(
-                child: ListTile(
-                  title: Text(s.budgets),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(builder: (_) => const BudgetsPage()),
-                  ),
-                ),
-              ),
-              Card(
-                child: ListTile(
-                  title: Text(s.history),
-                  onTap: () => openHistory(data.wallets),
-                ),
-              ),
-              Card(
-                child: ListTile(
-                  title: Text(s.settings),
-                  onTap: () => widget.settings(context),
-                ),
-              ),
             ],
+            4 => _more(context, s, data.wallets),
+            3 => <Widget>[],
             _ => <Widget>[
               BalancePanel(
                 balance: balance,
@@ -870,6 +835,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               chart,
+              _HomeHighlights(hidden: widget.hidden),
               Row(
                 children: [
                   Expanded(
@@ -894,6 +860,7 @@ class _DashboardState extends ConsumerState<Dashboard>
               for (final row in data.entries)
                 Card(
                   child: ListTile(
+                    leading: TintedIcon(categoryIcon(row['category'] as String).$1, categoryIcon(row['category'] as String).$2),
                     title: Text(s.category(row['category'] as String)),
                     subtitle: Text(lkr(row['amount'] as int)),
                     onTap: () => entry(
@@ -910,20 +877,115 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
             ],
           };
-          return Center(
+          return IndexedStack(index: tab == 3 ? 1 : 0, children: [
+            Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 660),
               child: ListView.separated(
+                key: PageStorageKey('dashboard-tab-$tab'),
                 padding: EdgeInsets.all(tab == 0 ? 12 : 16),
                 itemCount: children.length,
                 itemBuilder: (_, index) => children[index],
                 separatorBuilder: (_, _) => SizedBox(height: tab == 0 ? 6 : 10),
               ),
             ),
-          );
+            ),
+            if (reportsOpened) SpendingReport(wallets: data.wallets, embedded: true),
+          ]);
         },
       ),
     );
+  }
+
+  List<Widget> _more(BuildContext context, S s, List<LedgerRow> wallets) {
+    const green = Color(0xff059669);
+    const blue = Color(0xff2563eb);
+    const gold = Color(0xffeab308);
+    const purple = Color(0xff8b5cf6);
+    const pink = Color(0xffec4899);
+    void open(Widget page) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+    MenuItem item(String label, IconData icon, Color color, Widget page) =>
+      (label: label, icon: icon, color: color, open: () => open(page));
+    return [
+      menuGroup(context, s.t('Financial Management', 'මූල්‍ය කළමනාකරණය'), [
+        item(s.debts, Icons.account_balance_outlined, blue, FinancePage(section: FinanceSection.debts, wallets: wallets)),
+        item(s.bills, Icons.receipt_long_outlined, gold, FinancePage(section: FinanceSection.bills, wallets: wallets)),
+        item(s.splitExpense, Icons.call_split, purple, FinancePage(section: FinanceSection.split, wallets: wallets)),
+        item(s.categories, Icons.category_outlined, pink, OrganizationPage(section: OrganizationSection.categories, title: s.categories)),
+        item(s.recurring, Icons.repeat, blue, OrganizationPage(section: OrganizationSection.recurring, title: s.recurring)),
+        item(s.savings, Icons.savings_outlined, gold, const SavingsPage()),
+      ]),
+      menuGroup(context, s.t('Planning and Daily Life', 'සැලසුම් සහ දෛනික ජීවිතය'), [
+        item(s.t('Daily planner', 'දෛනික සැලසුම'), Icons.event_note_outlined, green, const PlannerPage()),
+        item(s.budgets, Icons.pie_chart_outline, purple, const BudgetsPage()),
+        item(s.shoppingList, Icons.shopping_cart_outlined, blue, OrganizationPage(section: OrganizationSection.shopping, title: s.shoppingList)),
+        item(s.wishList, Icons.favorite_border, pink, OrganizationPage(section: OrganizationSection.wishlist, title: s.wishList)),
+        item(s.reminders, Icons.notifications_outlined, gold, const RemindersPage()),
+      ]),
+      menuGroup(context, s.t('Reports and Tools', 'වාර්තා සහ මෙවලම්'), [
+        (label: s.reports, icon: Icons.bar_chart_outlined, color: green, open: () => setState(() {tab = 3; reportsOpened = true;})),
+        (label: s.history, icon: Icons.history, color: blue, open: () => openHistory(wallets)),
+      ]),
+      menuGroup(context, s.t('Security and Settings', 'ආරක්ෂාව සහ සැකසුම්'), [
+        (label: s.settings, icon: Icons.settings_outlined, color: purple, open: () => widget.settings(context)),
+      ]),
+    ];
+  }
+}
+
+final homeHighlightsProvider = FutureProvider.autoDispose((ref) async {
+  ref.watch(snapshotProvider);
+  final ledger = ref.watch(ledgerProvider);
+  final now = DateTime.now();
+  final today = await ledger.spendingReport(now, now);
+  final budgets = await ledger.budgets(now);
+  final bills = await ledger.bills();
+  return (
+    spent: today.expense,
+    budget: budgets.where((row) => row.period == BudgetPeriod.monthly && row.category.isEmpty).firstOrNull,
+    bill: bills.where((row) => row['active'] == 1).firstOrNull,
+  );
+});
+
+class _HomeHighlights extends ConsumerWidget {
+  const _HomeHighlights({required this.hidden});
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(homeHighlightsProvider).valueOrNull;
+    if (data == null) return const SizedBox.shrink();
+    final s = AppL10n.of(context);
+    final budget = data.budget;
+    final bill = data.bill;
+    return Card(child: Column(children: [
+      ListTile(
+        dense: true,
+        leading: const TintedIcon(Icons.today_outlined, Color(0xff2563eb)),
+        title: Text(s.t('Today’s expenses', 'අද වියදම්')),
+        subtitle: Text(hidden ? '••••' : lkr(data.spent)),
+      ),
+      if (budget != null)
+        ListTile(
+          dense: true,
+          leading: const TintedIcon(Icons.pie_chart_outline, Color(0xff059669)),
+          title: Text(s.t('Monthly budget', 'මාසික අයවැය')),
+          subtitle: hidden ? null : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${lkr(budget.spent)} / ${lkr(budget.limit)}'),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(value: (budget.spent / budget.limit).clamp(0.0, 1.0)),
+          ]),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const BudgetsPage())),
+        ),
+      if (bill != null)
+        ListTile(
+          dense: true,
+          leading: const TintedIcon(Icons.event_note_outlined, Color(0xffeab308)),
+          title: Text(s.t('Upcoming bill', 'ඉදිරි බිල්පත')),
+          subtitle: Text(hidden ? '${bill['next_due']}' : "${bill['title']} · ${bill['next_due']}"),
+        ),
+    ]));
   }
 }
 
@@ -1064,6 +1126,7 @@ typedef Draft = ({
   String note,
   DateTime date,
   RepeatInterval? interval,
+  Uint8List? receipt,
 });
 
 class EntryForm extends StatefulWidget {
@@ -1074,18 +1137,21 @@ class EntryForm extends StatefulWidget {
     this.row,
     this.initialCategory,
     this.customCategories = const [],
+    this.recent = const [],
   });
   final List<LedgerRow> wallets;
   final EntryKind start;
   final LedgerRow? row;
   final String? initialCategory;
   final List<LedgerRow> customCategories;
+  final List<LedgerRow> recent;
   @override
   State<EntryForm> createState() => _EntryFormState();
 }
 
 class _EntryFormState extends State<EntryForm> {
   final form = GlobalKey<FormState>();
+  late final amountInput = TextEditingController(text: widget.row == null ? '' : minorInput(widget.row!['amount'] as int));
   late EntryKind kind = widget.start;
   late int wallet =
       (widget.row?['wallet'] ?? widget.wallets.first['id']) as int;
@@ -1098,9 +1164,43 @@ class _EntryFormState extends State<EntryForm> {
   int amount = 0;
   RepeatInterval? interval;
   String note = '';
+  Uint8List? attachment;
+  bool choosingReceipt = false;
+  bool submitting = false;
+
+  @override
+  void dispose() {
+    amountInput.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickReceipt() async {
+    setState(() => choosingReceipt = true);
+    try {
+      final file = await protectedFiles.invokeMethod<Uint8List>('receipt');
+      if (mounted && file != null) setState(() => attachment = file);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open receipt')));
+    } finally {
+      if (mounted) setState(() => choosingReceipt = false);
+    }
+  }
+
+  void _key(String key) {
+    final text = amountInput.text;
+    if (key == '⌫') {
+      amountInput.text = text.isEmpty ? text : text.substring(0, text.length - 1);
+    } else if (key == '=') {
+      final total = calculatorMinor(text);
+      if (total != null) amountInput.text = minorInput(total);
+    } else if (text.length < 26) {
+      amountInput.text += key;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
     final categories = {
       ...(kind == EntryKind.income ? incomeCategories : expenseCategories),
       for (final row in widget.customCategories)
@@ -1114,30 +1214,39 @@ class _EntryFormState extends State<EntryForm> {
           child: Text(item['name'] as String, overflow: TextOverflow.ellipsis),
         ),
     ];
-    return AlertDialog(
-      title: Text(widget.row == null ? 'New transaction' : 'Edit transaction'),
-      content: Form(
+    final recent = {
+      for (final row in widget.recent)
+        if (row['kind'] == kind.name && row['reversed_at'] == null && categories.contains(row['category']))
+          row['category'] as String,
+    }.take(4);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.row == null ? s.newTransaction : s.editTransaction)),
+      body: SafeArea(child: Form(
         key: form,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<EntryKind>(
-                initialValue: kind,
-                decoration: const InputDecoration(labelText: 'Type'),
-                items: [
+              Wrap(
+                spacing: 8,
+                children: [
                   for (final item in EntryKind.values)
                     if (item != EntryKind.transfer || wallets.length > 1)
-                      DropdownMenuItem(value: item, child: Text(item.name)),
+                      ChoiceChip(label: Text(s.entryKindLabel(item.name)), selected: item == kind,
+                        onSelected: (selected) {
+                          if (!selected || kind == item) return;
+                          setState(() {
+                            kind = item;
+                            category = null;
+                            if (kind != EntryKind.expense) attachment = null;
+                            if (kind == EntryKind.transfer) {
+                              interval = null;
+                              if (date.isAfter(DateTime.now())) date = DateTime.now();
+                            }
+                          });
+                        }),
                 ],
-                onChanged: (value) => setState(() {
-                  kind = value!;
-                  category = null;
-                  if (kind == EntryKind.transfer) {
-                    interval = null;
-                    if (date.isAfter(DateTime.now())) date = DateTime.now();
-                  }
-                }),
               ),
               DropdownButtonFormField<int>(
                 initialValue: wallet,
@@ -1164,34 +1273,47 @@ class _EntryFormState extends State<EntryForm> {
                 )
               else
                 DropdownButtonFormField<String>(
-                  key: ValueKey(kind),
+                  key: ValueKey((kind, category)),
                   initialValue: category,
                   isExpanded: true,
                   items: [
                     for (final value in categories)
                       DropdownMenuItem(
                         value: value,
-                        child: Text(value, overflow: TextOverflow.ellipsis),
+                        child: Row(children: [
+                          Icon(categoryIcon(value).$1, color: categoryIcon(value).$2, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(s.category(value), overflow: TextOverflow.ellipsis)),
+                        ]),
                       ),
                   ],
                   decoration: const InputDecoration(labelText: 'Category'),
                   validator: (value) =>
                       value == null ? 'Choose a category' : null,
-                  onChanged: (value) => category = value,
+                  onChanged: (value) => setState(() => category = value),
                 ),
+              if (kind != EntryKind.transfer && recent.isNotEmpty)
+                Wrap(spacing: 6, children: [
+                  for (final value in recent)
+                    ActionChip(label: Text(s.category(value)), onPressed: () => setState(() => category = value)),
+                ]),
               TextFormField(
-                initialValue: widget.row == null
-                    ? null
-                    : minorInput(widget.row!['amount'] as int),
+                controller: amountInput,
                 decoration: const InputDecoration(labelText: 'Amount (LKR)'),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: (value) => (parseMinor(value ?? '') ?? 0) <= 0
+                readOnly: true,
+                validator: (value) => (calculatorMinor(value ?? '') ?? 0) <= 0
                     ? 'Enter a positive amount'
                     : null,
-                onSaved: (value) => amount = parseMinor(value!)!,
+                onSaved: (value) => amount = calculatorMinor(value!)!,
               ),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                for (final key in ['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','⌫','+','='])
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 8)),
+                    onPressed: () => _key(key),
+                    child: Text(key),
+                  ),
+              ]),
               TextFormField(
                 initialValue: widget.row?['note'] as String?,
                 maxLength: 240,
@@ -1209,10 +1331,17 @@ class _EntryFormState extends State<EntryForm> {
                   ],
                   onChanged: (value) => setState(() {
                     interval = value;
+                    if (value != null) attachment = null;
                     if (value == null && date.isAfter(DateTime.now())) {
                       date = DateTime.now();
                     }
                   }),
+                ),
+              if (Platform.isAndroid && kind == EntryKind.expense && interval == null)
+                OutlinedButton.icon(
+                  onPressed: choosingReceipt ? null : _pickReceipt,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(attachment == null ? 'Attach receipt' : 'Change selected receipt'),
                 ),
               OutlinedButton(
                 onPressed: () async {
@@ -1237,16 +1366,20 @@ class _EntryFormState extends State<EntryForm> {
             ],
           ),
         ),
-      ),
-      actions: [
+      )),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        children: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(s.cancel),
         ),
         FilledButton(
-          onPressed: () {
+          onPressed: submitting || choosingReceipt ? null : () {
             if (!form.currentState!.validate()) return;
             form.currentState!.save();
+            submitting = true;
             Navigator.pop(context, (
               kind: kind,
               wallet: wallet,
@@ -1256,11 +1389,12 @@ class _EntryFormState extends State<EntryForm> {
               note: note,
               date: date,
               interval: kind == EntryKind.transfer ? null : interval,
+              receipt: attachment,
             ));
           },
-          child: const Text('Save'),
+          child: Text(s.save),
         ),
-      ],
+      ]))),
     );
   }
 }

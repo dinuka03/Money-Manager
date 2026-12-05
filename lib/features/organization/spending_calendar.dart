@@ -19,10 +19,18 @@ class SpendingCalendar extends StatelessWidget {
     super.key,
     required this.range,
     required this.totals,
+    this.income = const {},
+    this.due = const {},
+    this.selected,
+    this.onSelected,
   });
 
   final DateTimeRange range;
   final Map<DateTime, int> totals;
+  final Map<DateTime, int> income;
+  final Set<DateTime> due;
+  final DateTime? selected;
+  final ValueChanged<DateTime>? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +38,7 @@ class SpendingCalendar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final first = local.firstDayOfWeekIndex;
     final cells = monthCells(range.start, first);
+    final peak = totals.values.fold<int>(1, (max, value) => value > max ? value : max);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -63,28 +72,44 @@ class SpendingCalendar extends StatelessWidget {
                           : Tooltip(
                               message:
                                   '${local.formatFullDate(date)} · ${lkr(totals[date] ?? 0)}',
-                              child: Column(
+                              child: InkWell(
+                                onTap: onSelected == null ? null : () => onSelected!(date),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Ink(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: DateUtils.isSameDay(date, selected)
+                                      ? Border.all(color: colors.primary, width: 2)
+                                      : DateUtils.isSameDay(date, DateTime.now())
+                                        ? Border.all(color: colors.outline)
+                                        : null,
+                                    color: (totals[date] ?? 0) > 0
+                                      ? colors.primary.withValues(alpha: 0.08 + 0.22 * (totals[date] ?? 0) / peak)
+                                      : null,
+                                  ),
+                                child: Column(
                                 children: [
                                   const SizedBox(height: 6),
                                   Text('${date.day}'),
                                   const SizedBox(height: 2),
                                   SizedBox(
                                     height: 5,
-                                    child: totals.containsKey(date)
-                                        ? Icon(
-                                            Icons.circle,
-                                            size: 5,
-                                            color: colors.primary,
-                                          )
-                                        : null,
+                                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                      if ((income[date] ?? 0) != 0) const Icon(Icons.circle, size: 5, color: Color(0xff059669)),
+                                      if ((totals[date] ?? 0) != 0) const Icon(Icons.circle, size: 5, color: Color(0xff2563eb)),
+                                      if (due.contains(date)) const Icon(Icons.circle, size: 5, color: Color(0xffeab308)),
+                                    ]),
                                   ),
                                   const SizedBox(height: 6),
                                 ],
+                              ),
+                              ),
                               ),
                             ),
                     ),
                 ],
               ),
+            const Padding(padding: EdgeInsets.all(6), child: Text('● Income   ● Expenses   ● Due dates')),
           ],
         ),
       ),

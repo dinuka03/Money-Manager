@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneytrack/features/ledger/ledger.dart';
 import 'package:moneytrack/features/reminders/reminder_bridge.dart';
+import 'package:moneytrack/features/organization/spending_report.dart';
 import 'package:moneytrack/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +46,10 @@ void main() {
           final boundary = GlobalKey();
           final now = DateTime.now();
           final dinner = DateTime(now.year, now.month, now.day + 1, 19);
+          const wallets = <LedgerRow>[
+            {'id': 1, 'name': 'Cash', 'type': 'Cash', 'balance': 2350000},
+            {'id': 2, 'name': 'Bank', 'type': 'Bank', 'balance': 4500000},
+          ];
           await tester.pumpWidget(
             RepaintBoundary(
               key: boundary,
@@ -52,9 +57,7 @@ void main() {
                 overrides: [
                   snapshotProvider.overrideWith(
                     (ref) async => (
-                      wallets: <LedgerRow>[
-                        {'id': 1, 'name': 'Cash', 'balance': 2350000},
-                      ],
+                      wallets: wallets,
                       entries: <LedgerRow>[
                         {
                           'id': 1,
@@ -76,6 +79,24 @@ void main() {
                       ],
                     ),
                   ),
+                  homeHighlightsProvider.overrideWith((ref) async => (
+                    spent: 125000, budget: null, bill: null,
+                  )),
+                  reportProvider.overrideWith((ref, filter) async => (
+                    categories: <LedgerRow>[
+                      {'category': 'Food and Drinks', 'total': 50000},
+                      {'category': 'Transport', 'total': 34000},
+                      {'category': 'Shopping', 'total': -1200},
+                    ],
+                    days: <LedgerRow>[
+                      {'day': financialDay(now), 'income': 125000, 'total': 50000},
+                    ],
+                    income: 125000,
+                    expense: 82800,
+                  )),
+                  planningDatesProvider.overrideWith((ref) async => [
+                    (date: DateUtils.dateOnly(now), wallet: 1),
+                  ]),
                   remindersProvider.overrideWith(
                     (ref) async => {
                       'reminders': [
@@ -112,7 +133,9 @@ void main() {
           }
           expect(tester.takeException(), isNull);
           final directory = Platform.environment['MONEYTRACK_SCREENSHOTS'];
-          if (directory != null) {
+          Future<void> capture(String screen) async {
+            expect(tester.takeException(), isNull);
+            if (directory == null) return;
             final render =
                 boundary.currentContext!.findRenderObject()!
                     as RenderRepaintBoundary;
@@ -124,13 +147,43 @@ void main() {
                 );
                 await Directory(directory).create(recursive: true);
                 await File(
-                  '$directory/${mode.name}-${large ? 'large' : 'normal'}.png',
+                  '$directory/$screen-${mode.name}-${large ? 'large' : 'normal'}.png',
                 ).writeAsBytes(png!.buffer.asUint8List());
               } finally {
                 image.dispose();
               }
             });
           }
+          Future<void> tab(String name) async {
+            await tester.tap(find.widgetWithText(NavigationDestination, name));
+            await tester.pumpAndSettle();
+          }
+          await capture('home');
+          await tab('Wallets');
+          expect(find.text('Total wallet balance'), findsOneWidget);
+          await capture('wallets');
+          await tab('More');
+          expect(find.text('Financial Management'), findsOneWidget);
+          await capture('more');
+          await tab('Reports');
+          expect(find.text('Income and expenses'), findsOneWidget);
+          await capture('reports');
+          await tester.ensureVisible(find.text('Spending calendar'));
+          await tester.tap(find.text('Spending calendar'));
+          await tester.pumpAndSettle();
+          await capture('calendar');
+          await tab('Home');
+          await tester.tap(find.byTooltip('Settings'));
+          await tester.pumpAndSettle();
+          await capture('settings');
+          final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+          navigator.pop();
+          navigator.push<void>(MaterialPageRoute(
+            builder: (_) => const EntryForm(wallets: wallets, start: EntryKind.expense),
+          ));
+          await tester.pumpAndSettle();
+          expect(find.text('Amount (LKR)'), findsOneWidget);
+          await capture('add');
         },
       );
     }

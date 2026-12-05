@@ -348,8 +348,11 @@ class Ledger {
         bounds,
       );
       final days = await tx.rawQuery(
-        '''SELECT date(occurred / 1000.0, 'unixepoch', 'localtime') AS day, SUM(amount) AS total
-        FROM money_activity WHERE kind = 'expense' AND occurred >= ? AND occurred < ? $filter GROUP BY day ORDER BY day''',
+        '''SELECT date(occurred / 1000.0, 'unixepoch', 'localtime') AS day,
+        SUM(CASE WHEN kind = 'expense' THEN amount ELSE 0 END) AS total,
+        SUM(CASE WHEN kind = 'income' THEN amount ELSE 0 END) AS income
+        FROM money_activity WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ? $filter
+        GROUP BY day ORDER BY day''',
         bounds,
       );
       int sum(String kind) => groups
@@ -362,6 +365,21 @@ class Ledger {
         expense: sum('expense'),
       );
     });
+  }
+
+  Future<List<LedgerRow>> reportActivity(DateTime from, DateTime through, {
+    int? wallet, String? category,
+  }) async {
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(through.year, through.month, through.day + 1);
+    return (await _database).rawQuery('''
+      SELECT kind, category, amount, occurred, wallets.name AS wallet_name
+      FROM money_activity JOIN wallets ON wallets.id = money_activity.wallet
+      WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ?
+      ${wallet == null ? '' : 'AND wallet = ?'}
+      ${category == null ? '' : "AND kind = 'expense' AND category = ?"}
+      ORDER BY occurred DESC LIMIT 100''',
+      [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch, ?wallet, ?category]);
   }
 
   Future<void> addListItem(String kind, String title) async {
@@ -709,6 +727,7 @@ class Ledger {
     required String category,
     required String note,
     required DateTime date,
+    Uint8List? receipt,
   }) async {
     if (amount <= 0 ||
         amount > maxMinor ||
@@ -726,11 +745,14 @@ class Ledger {
       'note': note.trim(),
       'occurred': date.millisecondsSinceEpoch,
     };
-    final db = await _database;
-    if (id == null) {
-      await db.insert('entries', values);
-    } else {
-      await db.transaction((tx) async {
+    if (receipt != null && (kind != EntryKind.expense || !_jpeg(receipt))) {
+      throw const FormatException('Invalid receipt image');
+    }
+    await (await _database).transaction((tx) async {
+      final int entry;
+      if (id == null) {
+        entry = await tx.insert('entries', values);
+      } else {
         final links = await tx.rawQuery(
           '''SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ?
           UNION ALL SELECT 1 FROM shared_expense_shares WHERE original = ? UNION ALL SELECT 1 FROM split_group_entries WHERE entry = ?
@@ -740,9 +762,14 @@ class Ledger {
         if (links.isNotEmpty) {
           throw StateError('This transaction has linked records');
         }
-        await tx.update('entries', values, where: 'id = ?', whereArgs: [id]);
-      });
-    }
+        final changed = await tx.update('entries', values, where: 'id = ?', whereArgs: [id]);
+        if (changed != 1) throw StateError('Transaction no longer exists');
+        entry = id;
+      }
+      if (receipt != null) {
+        await tx.insert('receipts', {'entry': entry, 'image': receipt}, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
   }
 
   Future<Uint8List?> delete(
