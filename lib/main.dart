@@ -757,9 +757,13 @@ class _DashboardState extends ConsumerState<Dashboard>
                     Color(0xff059669),
                   ),
                   title: Text(s.t('Total wallet balance', 'මුළු පසුම්බි ශේෂය')),
-                  subtitle: Text(
-                    widget.hidden ? '••••' : lkr(balance),
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  subtitle: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      widget.hidden ? '••••' : lkr(balance),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ),
                   trailing: IconButton(
                     tooltip: widget.hidden ? s.showBalance : s.hideBalance,
