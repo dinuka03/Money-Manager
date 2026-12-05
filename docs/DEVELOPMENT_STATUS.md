@@ -6,6 +6,20 @@ Build `1.0.0+10` refreshes the navigation, Wallets, More, Reports, Add Transacti
 
 Only the written Phase 01 brief was available in the attachment directory. The new screens follow that brief and the existing approved Home and launcher branding. Wallet creation still accepts the existing Cash and Bank types in schema 8. The UI defines Card and Savings icon treatments, and support for creating those wallet types requires a separate data-model change.
 
+[Android verification run 47546358951](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951) passed on commit `3db4287`. It passed dependency lockfile enforcement, Dart formatting, Flutter static analysis, all Flutter tests (including the 8-screen Light/Deep Dark normal/large renders), `flutter build apk --debug`, the Android JVM reminder/unit tests, debug APK signature verification, packaged launcher resource checks, both optimized per-ABI release builds, ephemeral test-key signing, and ARM64 size analysis. The Wallets total balance card uses `FittedBox` so the balance no longer wraps mid-number at 1.6× text on 320 px widths, and `.github/workflows/android.yml` now caches Gradle to avoid Maven Central HTTP 429 throttling.
+
+| Artifact | Compressed ZIP bytes | Decimal MB |
+| --- | ---: | ---: |
+| Installable optimized test APKs (`arm64-v8a` + `armeabi-v7a`) | 18,254,014 | 18.25 |
+| Unsigned optimized candidates (`arm64-v8a` + `armeabi-v7a`) | 18,183,711 | 18.18 |
+| Universal debug APK | 71,676,583 | 71.68 |
+| Phase 01 screen renders (32 PNGs) | 3,352,816 | 3.35 |
+| ARM64 size analysis | 819,456 | 0.82 |
+
+[Installable optimized APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951/artifacts/15943463704) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951/artifacts/15943503499) · [Universal debug](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951/artifacts/15943771523) · [Screen renders](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951/artifacts/15944230135) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47546358951/artifacts/15943982207)
+
+The installable optimized test APKs are signed with an ephemeral run-specific test certificate (not the permanent owner release key). `main` remains unchanged. Physical-device testing, permanent owner signing, and Phase 02 remain pending.
+
 ## Build 9 continuation
 
 Build `1.0.0+9` continues the existing localization and financial work on `develop`. Schema 8 adds bill-payment audit history, split groups and reversals, dated savings goals and optional wallet reservations. The daily planner lists bills and savings dates, Budgets compares monthly spending and tracks no-spend days, and Android provides opt-in private budget alerts.
