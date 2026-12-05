@@ -38,3 +38,12 @@ Record the APK SHA-256, installed ABI and version code, Android version, device 
 - [ ] Restore a backup with receipts, linked records and reminders. Test a Build 7 backup, a wrong passphrase, corrupted and oversized files, picker cancellation and interruption while applying settings. Rejected restores must retain current data.
 - [ ] Test the update verifier with wrong digest, package, certificate and ABI, and equal or older version. Check permission denial and cancellation. Confirm Android asks for final installation approval and the same-certificate upgrade preserves data.
 - [ ] Check reminder delivery and actions after reboot, time-zone changes and Doze. Measure startup, memory, installed size and battery behavior.
+
+## Build 9 physical-device additions
+
+- [ ] Sign Builds 8 and 9 with the same owner certificate and use one ABI for both. Install Build 8 on a test profile, enter a wallet, linked bill, receipt and reminder, then upgrade with `adb install -r`. Compare balances, records and settings.
+- [ ] Reverse and repay the latest scheduled bill. Confirm both attempts appear in history, and the next due date advances once. Reverse a new group of split entries and check all its receipts and linked-record protections.
+- [ ] Assign a dated savings goal to a wallet, contribute to it, and check the balance and reservation. Validate monthly comparison, no-spend days, and the planner's due and overdue entries.
+- [ ] Enable budget alerts with Android notification permission. Cross 80% and 100%, return to the app several times, and confirm amounts and category names remain private and notifications are deduplicated within the period.
+- [ ] Switch System, English and Sinhala, restart, and check normal and large fonts in both themes, date and time controls, and the widget's Plan shortcut at wide and narrow sizes.
+- [ ] Back up Build 9 with a reversed payment and a reserved savings goal. Restore with the test passphrase and compare the records. Repeat with a Build 8 backup.

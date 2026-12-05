@@ -13,13 +13,11 @@
 
 ## Pending
 
-- Planning, limits and no-spend days.
-- Savings target dates, wallet-linked savings reservations, budget notifications and monthly budget comparisons.
 - Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
-- Daily planner, suggestions, shortcuts and duplicate detection beyond recurring entries and bill payments.
-- Complete English and Sinhala app localization, bundled fonts, production signing and release.
+- Editable planner tasks, broader suggestions and automatic duplicate detection beyond the advisory check for manual entries.
+- Translation review and remaining screen, report, export and notification strings, bundled Sinhala fonts, production signing and release.
 - On-device verification of APK update installation, backup and security controls.
-- Bill payment and historical category-split reversals. Build 8 supports refund, principal, interest and shared-settlement reversals.
+- Whole-group reversal for legacy splits without a persisted group ID. App-created split groups in Build 9 can be reversed together.
 - Additional widget capabilities beyond balances-free shortcuts still need a design and on-device verification.
 
 ## Verified in Android test build 2
@@ -72,3 +70,13 @@
 - View today's, weekly and monthly food totals by wallet, recent goal movements and six-month savings contributions and withdrawals.
 - Open the food report from the Android home-screen widget. The shortcuts have English and Sinhala labels and display no financial amounts.
 - Verify a user-selected release APK against the GitHub asset digest and match package, signing certificate, ABI and increasing version code before opening Android's installer.
+
+## Build 9 implementation
+
+- Reverse one-time bill payments or the latest payment on an active repeating schedule. Repayment preserves the full history and the original monthly anchor.
+- Reverse recorded split lines or the whole persisted group. Active refunds and shared allocations protect their related entries.
+- Add dates and optional wallet reservations to savings goals. Reservations annotate cash balances while leaving ledger totals unchanged.
+- Compare this month's net expenses to last month's, count days with no posted spending, and show upcoming bills and dated savings goals in the planner.
+- Opt into private budget alerts at 80% and 100%, evaluated when the ledger refreshes. Delivery depends on Android notification permission.
+- Open the planner from a wide Android home-screen widget with no balances displayed.
+- Select System, English or Sinhala. Navigation, the dashboard, transaction entry and history, planner and common budget, savings and reminder controls have translated labels. Remaining strings and phone typography need review.

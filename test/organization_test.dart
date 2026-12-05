@@ -73,6 +73,9 @@ void main() {
           version: 3,
           onCreate: (db, _) async {
             await db.execute(
+              'CREATE TABLE wallets (id INTEGER PRIMARY KEY, name TEXT, type TEXT, opening INTEGER)',
+            );
+            await db.execute(
               'CREATE TABLE savings_goals (id INTEGER PRIMARY KEY, title TEXT, target INTEGER)',
             );
             await db.execute(

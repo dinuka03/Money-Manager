@@ -40,6 +40,9 @@ void main() {
         version: 2,
         onCreate: (db, _) async {
           await db.execute(
+            'CREATE TABLE wallets (id INTEGER PRIMARY KEY, name TEXT, type TEXT, opening INTEGER)',
+          );
+          await db.execute(
             'CREATE TABLE budgets(period TEXT, category TEXT, amount INTEGER)',
           );
           await db.insert('budgets', {

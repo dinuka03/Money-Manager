@@ -1,5 +1,11 @@
 # Development status
 
+## Build 9 continuation
+
+Build `1.0.0+9` continues the existing localization and financial work on `develop`. Schema 8 adds bill-payment audit history, split groups and reversals, dated savings goals and optional wallet reservations. The daily planner lists bills and savings dates, Budgets compares monthly spending and tracks no-spend days, and Android provides opt-in private budget alerts.
+
+Remaining release work includes owner provisioning, same-certificate Build 8 to Build 9 upgrades, and the physical-device checklist. Remaining feature work includes the untranslated strings listed in [FEATURES.md](FEATURES.md), editable planner tasks, and whole-group reversals for historical splits only when a reliable group identifier exists.
+
 ## Build 8 financial features and release preparation
 
 Version `1.0.0+8` advances the database to schema 7. Build 8 adds custom category rename and archive, fixed debt interest, shared-person settlements, selective record reversals, food and savings reports, a Food widget shortcut and verification of a user-selected update APK. The installer handoff requires the GitHub asset digest, an exact package, the installed signer, the expected ABI, a higher code and Android's installation approval.

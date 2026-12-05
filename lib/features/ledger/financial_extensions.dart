@@ -245,7 +245,8 @@ extension FinancialExtensions on Ledger {
 
   Future<List<LedgerRow>> billPaymentHistory(int billId) async =>
       (await _database).rawQuery(
-        '''SELECT p.bill, p.due, p.entry, e.amount, e.occurred, x.reversed_at
+        '''SELECT * FROM (
+        SELECT p.bill, p.due, p.entry AS entry, e.amount, e.occurred, x.reversed_at
         FROM bill_payments p
         JOIN entries e ON e.id = p.entry
         LEFT JOIN entry_reversals x ON x.entry = p.entry
@@ -253,7 +254,7 @@ extension FinancialExtensions on Ledger {
         UNION ALL SELECT p.bill, p.due, p.entry, e.amount, e.occurred, x.reversed_at
         FROM bill_payment_archive p JOIN entries e ON e.id = p.entry
         JOIN entry_reversals x ON x.entry = p.entry WHERE p.bill = ?
-        ORDER BY due DESC, entry DESC''',
+        ) ORDER BY due DESC, entry DESC''',
         [billId, billId],
       );
 

@@ -114,17 +114,27 @@ jobs:
           name: MoneyTrack-unsigned-optimized-candidates
           path: release-candidates/
           if-no-files-found: error
-      - name: Sign optimized test APKs with the runner debug key
+      - name: Sign optimized APKs with an ephemeral test key
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && !contains(github.event.head_commit.message, '[prepare]')
         shell: bash
         run: |
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
           mkdir -p optimized-tests
-          export MONEYTRACK_DEBUG_KEY_PASSWORD=android
+          umask 077
+          test_store=$(mktemp -d "$RUNNER_TEMP/moneytrack-test-key.XXXXXX")
+          trap 'rm -rf "$test_store"' EXIT
+          export MONEYTRACK_TEST_KEY_PASSWORD
+          MONEYTRACK_TEST_KEY_PASSWORD=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$MONEYTRACK_TEST_KEY_PASSWORD"
+          keytool -genkeypair -noprompt -keystore "$test_store/test.p12" -storetype PKCS12 \
+            -storepass:env MONEYTRACK_TEST_KEY_PASSWORD -keypass:env MONEYTRACK_TEST_KEY_PASSWORD \
+            -alias moneytrack-test -keyalg RSA -keysize 2048 -validity 365 \
+            -dname "CN=MoneyTrack CI Test"
           for abi in arm64-v8a armeabi-v7a; do
             apk="optimized-tests/MoneyTrack-test-$abi.apk"
-            "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
-              --ks-pass env:MONEYTRACK_DEBUG_KEY_PASSWORD --out "$apk" "release-candidates/$abi.apk"
+            "$sdk/apksigner" sign --ks "$test_store/test.p12" --ks-key-alias moneytrack-test \
+              --ks-pass env:MONEYTRACK_TEST_KEY_PASSWORD --v4-signing-enabled false \
+              --out "$apk" "release-candidates/$abi.apk"
             "$sdk/apksigner" verify --print-certs "$apk"
             "$sdk/zipalign" -c -P 16 4 "$apk"
             "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'

@@ -64,114 +64,137 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   Widget build(BuildContext context) {
     final s = AppL10n.of(context);
     return Scaffold(
-    appBar: AppBar(title: Text(s.reminders)),
-    body: ref
-        .watch(remindersProvider)
-        .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: TextButton(
-              onPressed: () => ref.invalidate(remindersProvider),
-              child: Text(s.retry),
+      appBar: AppBar(title: Text(s.reminders)),
+      body: ref
+          .watch(remindersProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: TextButton(
+                onPressed: () => ref.invalidate(remindersProvider),
+                child: Text(s.retry),
+              ),
             ),
-          ),
-          data: (data) {
-            final quick = data['quick'] == true;
-            final hidden = data['hideAmounts'] != false;
-            final canNotify = data['notifications'] == true;
-            final exact = data['exact'] == true;
-            final rows = (data['reminders'] as List? ?? [])
-                .cast<Map<Object?, Object?>>();
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                ListTile(
-                  title: Text(s.t('Android notifications', 'Android දැනුම්දීම්')),
-                  subtitle: Text(
-                    canNotify
-                        ? s.t('Allowed', 'අවසර ඇත')
-                        : s.t('Allow notifications to receive reminders', 'සිහිකැඳවීම් ලබා ගැනීමට දැනුම්දීම්වලට අවසර දෙන්න'),
-                  ),
-                  trailing: TextButton(
-                    onPressed: saving ? null : () => call('notifications'),
-                    child: Text(s.t('Manage', 'කළමනාකරණය')),
-                  ),
-                ),
-                if (!exact)
+            data: (data) {
+              final quick = data['quick'] == true;
+              final hidden = data['hideAmounts'] != false;
+              final canNotify = data['notifications'] == true;
+              final exact = data['exact'] == true;
+              final rows = (data['reminders'] as List? ?? [])
+                  .cast<Map<Object?, Object?>>();
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
                   ListTile(
-                    title: Text(s.t('Precise timing', 'නිවැරදි වේලාව')),
+                    title: Text(
+                      s.t('Android notifications', 'Android දැනුම්දීම්'),
+                    ),
                     subtitle: Text(
-                      s.t('Android may delay reminders without alarm access.', 'එලාම් අවසරය නැතිව Android සිහිකැඳවීම් ප්‍රමාද කළ හැක.'),
+                      canNotify
+                          ? s.t('Allowed', 'අවසර ඇත')
+                          : s.t(
+                              'Allow notifications to receive reminders',
+                              'සිහිකැඳවීම් ලබා ගැනීමට දැනුම්දීම්වලට අවසර දෙන්න',
+                            ),
                     ),
                     trailing: TextButton(
-                      onPressed: saving ? null : () => call('exact'),
+                      onPressed: saving ? null : () => call('notifications'),
                       child: Text(s.t('Manage', 'කළමනාකරණය')),
                     ),
                   ),
-                SwitchListTile(
-                  title: Text(s.t('Quick access notification', 'ඉක්මන් ප්‍රවේශ දැනුම්දීම')),
-                  value: quick,
-                  onChanged: saving
-                      ? null
-                      : (enabled) => call('quick', {
-                          'enabled': enabled,
-                          'hideAmounts': hidden,
-                        }),
-                ),
-                SwitchListTile(
-                  title: Text(s.t('Hide amounts in notifications', 'දැනුම්දීම්වල මුදල් අගයන් සඟවන්න')),
-                  subtitle: Text(
-                    s.t('Applies to quick access and the daily summary.', 'ඉක්මන් ප්‍රවේශයට සහ දෛනික සාරාංශයට අදාළ වේ.'),
-                  ),
-                  value: hidden,
-                  onChanged: saving
-                      ? null
-                      : (hide) => call('quick', {
-                          'enabled': quick,
-                          'hideAmounts': hide,
-                        }),
-                ),
-                DropdownButtonFormField<int>(
-                  initialValue: data['snoozeMinutes'] as int? ?? 10,
-                  decoration: InputDecoration(
-                    labelText: s.t('Snooze duration', 'කල් දැමීමේ කාලය'),
-                  ),
-                  items: [
-                    for (final minutes in [5, 10, 15, 30])
-                      DropdownMenuItem(
-                        value: minutes,
-                        child: Text(s.t('$minutes minutes', 'මිනිත්තු $minutes')),
+                  if (!exact)
+                    ListTile(
+                      title: Text(s.t('Precise timing', 'නිවැරදි වේලාව')),
+                      subtitle: Text(
+                        s.t(
+                          'Android may delay reminders without alarm access.',
+                          'එලාම් අවසරය නැතිව Android සිහිකැඳවීම් ප්‍රමාද කළ හැක.',
+                        ),
                       ),
-                  ],
-                  onChanged: saving
-                      ? null
-                      : (minutes) => call('snooze', {'minutes': minutes}),
-                ),
-                const Divider(),
-                FilledButton.icon(
-                  onPressed: saving ? null : () => edit(),
-                  icon: const Icon(Icons.add_alarm),
-                  label: Text(s.t('New reminder', 'නව සිහිකැඳවීම')),
-                ),
-                for (final row in rows)
-                  ListTile(
-                    title: Text(row['title'] as String),
-                    subtitle: Text(
-                      '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? s.periodLabel('daily') : s.t('Selected days', 'තෝරාගත් දින')}',
+                      trailing: TextButton(
+                        onPressed: saving ? null : () => call('exact'),
+                        child: Text(s.t('Manage', 'කළමනාකරණය')),
+                      ),
                     ),
-                    onTap: saving ? null : () => edit(row),
-                    trailing: Switch(
-                      value: row['enabled'] == true,
-                      onChanged: saving
-                          ? null
-                          : (enabled) =>
-                                call('save', {...row, 'enabled': enabled}),
+                  SwitchListTile(
+                    title: Text(
+                      s.t(
+                        'Quick access notification',
+                        'ඉක්මන් ප්‍රවේශ දැනුම්දීම',
+                      ),
                     ),
+                    value: quick,
+                    onChanged: saving
+                        ? null
+                        : (enabled) => call('quick', {
+                            'enabled': enabled,
+                            'hideAmounts': hidden,
+                          }),
                   ),
-              ],
-            );
-          },
-        ),
+                  SwitchListTile(
+                    title: Text(
+                      s.t(
+                        'Hide amounts in notifications',
+                        'දැනුම්දීම්වල මුදල් අගයන් සඟවන්න',
+                      ),
+                    ),
+                    subtitle: Text(
+                      s.t(
+                        'Applies to quick access and the daily summary.',
+                        'ඉක්මන් ප්‍රවේශයට සහ දෛනික සාරාංශයට අදාළ වේ.',
+                      ),
+                    ),
+                    value: hidden,
+                    onChanged: saving
+                        ? null
+                        : (hide) => call('quick', {
+                            'enabled': quick,
+                            'hideAmounts': hide,
+                          }),
+                  ),
+                  DropdownButtonFormField<int>(
+                    initialValue: data['snoozeMinutes'] as int? ?? 10,
+                    decoration: InputDecoration(
+                      labelText: s.t('Snooze duration', 'කල් දැමීමේ කාලය'),
+                    ),
+                    items: [
+                      for (final minutes in [5, 10, 15, 30])
+                        DropdownMenuItem(
+                          value: minutes,
+                          child: Text(
+                            s.t('$minutes minutes', 'මිනිත්තු $minutes'),
+                          ),
+                        ),
+                    ],
+                    onChanged: saving
+                        ? null
+                        : (minutes) => call('snooze', {'minutes': minutes}),
+                  ),
+                  const Divider(),
+                  FilledButton.icon(
+                    onPressed: saving ? null : () => edit(),
+                    icon: const Icon(Icons.add_alarm),
+                    label: Text(s.t('New reminder', 'නව සිහිකැඳවීම')),
+                  ),
+                  for (final row in rows)
+                    ListTile(
+                      title: Text(row['title'] as String),
+                      subtitle: Text(
+                        '${TimeOfDay(hour: (row['minute'] as int) ~/ 60, minute: (row['minute'] as int) % 60).format(context)} · ${(row['days'] as int) == 127 ? s.periodLabel('daily') : s.t('Selected days', 'තෝරාගත් දින')}',
+                      ),
+                      onTap: saving ? null : () => edit(row),
+                      trailing: Switch(
+                        value: row['enabled'] == true,
+                        onChanged: saving
+                            ? null
+                            : (enabled) =>
+                                  call('save', {...row, 'enabled': enabled}),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
     );
   }
 }
@@ -199,9 +222,11 @@ class _ReminderFormState extends State<_ReminderForm> {
     final weekdays = MaterialLocalizations.of(context).narrowWeekdays;
     final time = TimeOfDay(hour: minute ~/ 60, minute: minute % 60);
     return AlertDialog(
-      title: Text(widget.row == null
-          ? s.t('New reminder', 'නව සිහිකැඳවීම')
-          : s.t('Edit reminder', 'සිහිකැඳවීම සංස්කරණය')),
+      title: Text(
+        widget.row == null
+            ? s.t('New reminder', 'නව සිහිකැඳවීම')
+            : s.t('Edit reminder', 'සිහිකැඳවීම සංස්කරණය'),
+      ),
       scrollable: true,
       content: Form(
         key: form,
@@ -232,15 +257,11 @@ class _ReminderFormState extends State<_ReminderForm> {
             Wrap(
               spacing: 6,
               children: [
-                for (final (index, label) in (s.si ? [...weekdays.skip(1), weekdays.first] : [
-                  'Mon',
-                  'Tue',
-                  'Wed',
-                  'Thu',
-                  'Fri',
-                  'Sat',
-                  'Sun',
-                ]).indexed)
+                for (final (index, label)
+                    in (s.si
+                            ? [...weekdays.skip(1), weekdays.first]
+                            : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+                        .indexed)
                   FilterChip(
                     label: Text(label),
                     selected: (days & (1 << index)) != 0,

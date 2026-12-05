@@ -81,7 +81,8 @@ final snapshotProvider = FutureProvider((ref) async {
 Future<void> syncBudgetAlerts(Ledger ledger, DateTime now) async {
   if (!Platform.isAndroid) return;
   try {
-    if (await reminderChannel.invokeMethod<bool>('budgetAlertsEnabled') != true) {
+    if (await reminderChannel.invokeMethod<bool>('budgetAlertsEnabled') !=
+        true) {
       return;
     }
     final alerts = <String, Object>{};

@@ -20,6 +20,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val BILL_REMINDER_ID = 1_000_000_006
+private const val BUDGET_NOTIFICATION_ID = Int.MAX_VALUE - 1
 
 internal class Reminders(context: Context) {
     private val app = context.applicationContext
@@ -109,7 +110,7 @@ internal class Reminders(context: Context) {
         check(store.edit().clear().putString("reminders", clean.toString()).putInt("nextId", nextId)
             .putBoolean("quick", quick).putBoolean("hideAmounts", hide).putInt("snoozeMinutes", snooze)
             .putBoolean("budgetAlerts", wantsBudgetAlerts).commit())
-        notifications.cancel(7010)
+        notifications.cancel(BUDGET_NOTIFICATION_ID)
         reconcile()
     }
 
@@ -291,7 +292,7 @@ internal class Reminders(context: Context) {
 
     fun setBudgetAlerts(enabled: Boolean) {
         check(store.edit().putBoolean("budgetAlerts", enabled).commit())
-        if (!enabled) notifications.cancel(7010)
+        if (!enabled) notifications.cancel(BUDGET_NOTIFICATION_ID)
     }
 
     fun budgetAlerts(values: Map<*, *>) {
@@ -310,7 +311,7 @@ internal class Reminders(context: Context) {
         }
         if (advance == 0) return
         check(edit.commit())
-        notifications.notify(7010, builder("budget-alerts", false, false, NotificationManager.IMPORTANCE_DEFAULT)
+        notifications.notify(BUDGET_NOTIFICATION_ID, builder("budget-alerts", false, false, NotificationManager.IMPORTANCE_DEFAULT)
             .setContentTitle(app.getString(R.string.moneytrack_budget_alert))
             .setContentText(app.getString(if (advance == 2) R.string.moneytrack_budget_reached else R.string.moneytrack_budget_near))
             .setContentIntent(open("budgets")).setVisibility(Notification.VISIBILITY_PRIVATE)

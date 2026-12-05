@@ -53,12 +53,16 @@ class BudgetsPage extends ConsumerWidget {
     if (!context.mounted) return;
     final draft = await showDialog<(BudgetPeriod, String, int)>(
       context: context,
-      builder: (_) => _BudgetForm(original: original, categories: {
-        ...expenseCategories,
-        for (final row in custom)
-          if (row['kind'] == 'expense') row['name'] as String,
-        if (original != null && original.category.isNotEmpty) original.category,
-      }),
+      builder: (_) => _BudgetForm(
+        original: original,
+        categories: {
+          ...expenseCategories,
+          for (final row in custom)
+            if (row['kind'] == 'expense') row['name'] as String,
+          if (original != null && original.category.isNotEmpty)
+            original.category,
+        },
+      ),
     );
     if (draft == null || !context.mounted) return;
     await _mutate(
@@ -187,7 +191,7 @@ class BudgetsPage extends ConsumerWidget {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                              '${s.periodLabel(item.period.name)} · ${item.category.isEmpty ? s.t('All expenses', 'සියලු වියදම්') : s.category(item.category)}',
+                        '${s.periodLabel(item.period.name)} · ${item.category.isEmpty ? s.t('All expenses', 'සියලු වියදම්') : s.category(item.category)}',
                       ),
                       subtitle: Text(
                         '${lkr(item.spent)} spent of ${lkr(item.limit)}',
@@ -212,9 +216,9 @@ class BudgetsPage extends ConsumerWidget {
                           : '${lkr(-remaining)} over budget',
                     ),
                     if (item.reached)
-                            Text(s.budgetReached)
+                      Text(s.budgetReached)
                     else if (item.nearLimit)
-                            Text(s.budgetNear),
+                      Text(s.budgetNear),
                   ],
                 ),
               ),
@@ -245,71 +249,82 @@ class _BudgetFormState extends State<_BudgetForm> {
   Widget build(BuildContext context) {
     final s = AppL10n.of(context);
     return AlertDialog(
-    title: Text(s.setSpendingLimit),
-    content: Form(
-      key: form,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<BudgetPeriod>(
-              initialValue: period,
-              decoration: InputDecoration(labelText: s.t('Period', 'කාලය')),
-              items: [
-                for (final value in BudgetPeriod.values)
-                  DropdownMenuItem(value: value, child: Text(s.periodLabel(value.name))),
-              ],
-              onChanged: widget.original == null
-                  ? (value) => period = value!
-                  : null,
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: category,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: s.t('Category', 'ප්‍රවර්ගය')),
-              items: [
-                DropdownMenuItem(value: '', child: Text(s.t('All expenses', 'සියලු වියදම්'))),
-                for (final value in widget.categories)
-                  DropdownMenuItem(
-                    value: value,
-                    child: Text(s.category(value), overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: widget.original == null
-                  ? (value) => category = value!
-                  : null,
-            ),
-            TextFormField(
-              initialValue: widget.original == null
-                  ? null
-                  : minorInput(widget.original!.limit),
-              decoration: const InputDecoration(labelText: 'Limit (LKR)'),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      title: Text(s.setSpendingLimit),
+      content: Form(
+        key: form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<BudgetPeriod>(
+                initialValue: period,
+                decoration: InputDecoration(labelText: s.t('Period', 'කාලය')),
+                items: [
+                  for (final value in BudgetPeriod.values)
+                    DropdownMenuItem(
+                      value: value,
+                      child: Text(s.periodLabel(value.name)),
+                    ),
+                ],
+                onChanged: widget.original == null
+                    ? (value) => period = value!
+                    : null,
               ),
-              validator: (value) => (parseMinor(value ?? '') ?? 0) <= 0
-                  ? s.enterPositiveAmount
-                  : null,
-              onSaved: (value) => amount = parseMinor(value!)!,
-            ),
-          ],
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: s.t('Category', 'ප්‍රවර්ගය'),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(s.t('All expenses', 'සියලු වියදම්')),
+                  ),
+                  for (final value in widget.categories)
+                    DropdownMenuItem(
+                      value: value,
+                      child: Text(
+                        s.category(value),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: widget.original == null
+                    ? (value) => category = value!
+                    : null,
+              ),
+              TextFormField(
+                initialValue: widget.original == null
+                    ? null
+                    : minorInput(widget.original!.limit),
+                decoration: const InputDecoration(labelText: 'Limit (LKR)'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: (value) => (parseMinor(value ?? '') ?? 0) <= 0
+                    ? s.enterPositiveAmount
+                    : null,
+                onSaved: (value) => amount = parseMinor(value!)!,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(s.cancel),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!form.currentState!.validate()) return;
-          form.currentState!.save();
-          Navigator.pop(context, (period, category, amount));
-        },
-        child: Text(s.save),
-      ),
-    ],
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!form.currentState!.validate()) return;
+            form.currentState!.save();
+            Navigator.pop(context, (period, category, amount));
+          },
+          child: Text(s.save),
+        ),
+      ],
     );
   }
 }

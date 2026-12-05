@@ -266,6 +266,12 @@ void main() {
         version: 4,
         onCreate: (db, _) async {
           await db.execute(
+            'CREATE TABLE savings_goals (id INTEGER PRIMARY KEY, title TEXT, target INTEGER)',
+          );
+          await db.execute(
+            'CREATE TABLE savings_movements (id INTEGER PRIMARY KEY, goal INTEGER REFERENCES savings_goals(id), amount INTEGER, occurred INTEGER)',
+          );
+          await db.execute(
             'CREATE TABLE wallets(id INTEGER PRIMARY KEY, name TEXT, opening INTEGER)',
           );
           await db.execute(

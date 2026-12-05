@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0+9 Android test build
+
+- Added audited bill-payment and split reversals, savings target dates and wallet reservations, a daily planner, monthly spending comparisons and optional budget alerts.
+- Added a Planner widget shortcut on wider layouts, English and Sinhala language settings, and localized Material date and time controls.
+- Upgraded the database to schema 8. New backups include the added records while restore accepts Builds 7 and 8 backups.
+- Added optimized APKs signed with an ephemeral test certificate for fresh installations. The protected permanent-signing step remains separate.
+
 ## 1.0.0+8 Android test build
 
 - Added custom category rename and archive, fixed agreed debt interest, and shared-person expense settlements.
