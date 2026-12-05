@@ -65,6 +65,9 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   Widget build(BuildContext context) {
     final s = AppL10n.of(context);
     final wallets = ref.watch(snapshotProvider).valueOrNull?.wallets ?? [];
+    final reminderData = ref.watch(remindersProvider).valueOrNull;
+    final configured = reminderData?['defaultMealWallet'] as int?;
+    final mealWallet = wallets.any((w) => w['id'] == configured) ? configured : -1;
     return Scaffold(
       appBar: AppBar(title: Text(s.reminders)),
       body: ref
@@ -174,13 +177,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   ),
                   if (wallets.isNotEmpty)
                     DropdownButtonFormField<int>(
-                      initialValue:
-                          wallets.any(
-                            (w) =>
-                                w['id'] == (data['defaultMealWallet'] as int?),
-                          )
-                          ? data['defaultMealWallet'] as int
-                          : -1,
+                      initialValue: mealWallet,
                       decoration: InputDecoration(
                         labelText: s.t(
                           'Default meal wallet',

@@ -59,8 +59,7 @@ class TemplatesPage extends ConsumerWidget {
                 decoration: InputDecoration(
                   labelText: s.t('Template name', 'අච්චුවේ නම'),
                 ),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? s.enterName : null,
+                validator: (v) => (v ?? '').trim().isEmpty ? s.enterName : null,
                 onSaved: (v) => title = v!.trim(),
               ),
               DropdownButtonFormField<int>(

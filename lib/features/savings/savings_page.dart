@@ -253,13 +253,9 @@ class SavingsPage extends ConsumerWidget {
                 final targetDt = row['target_date'] != null
                     ? DateTime.tryParse(row['target_date'] as String)
                     : null;
-                final daysLeft = targetDt?.difference(
-                  DateTime(
-                    DateTime.now().year,
-                    DateTime.now().month,
-                    DateTime.now().day,
-                  ),
-                ).inDays;
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final daysLeft = targetDt?.difference(today).inDays;
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
