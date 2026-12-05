@@ -839,7 +839,8 @@ class Ledger {
     final query = search.trim();
     final parsedAmount = query.isEmpty ? null : parseMinor(query);
     final clauses = [
-      if (before != null) '(entries.occurred < ? OR (entries.occurred = ? AND entries.id < ?))',
+      if (before != null)
+        '(entries.occurred < ? OR (entries.occurred = ? AND entries.id < ?))',
       if (mealsOnly)
         "entries.kind = 'expense' AND entries.category IN (?, ?, ?)"
       else if (kind != null)

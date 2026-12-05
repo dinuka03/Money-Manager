@@ -20,7 +20,10 @@ void main() {
     final ledger = await openMemoryLedger('planner');
     addTearDown(ledger.dispose);
 
-    await ledger.savePlannerTask(title: 'Pay electricity', dueDay: '2026-12-06');
+    await ledger.savePlannerTask(
+      title: 'Pay electricity',
+      dueDay: '2026-12-06',
+    );
     var tasks = await ledger.plannerTasks();
     expect(tasks.length, 1);
     expect(tasks.single['title'], 'Pay electricity');
@@ -42,14 +45,17 @@ void main() {
     expect(await ledger.plannerTasks(), isEmpty);
   });
 
-  test('expense templates support CRUD and search matches amount, wallet and date', () async {
+  test(
+    'expense templates support CRUD and search by amount, wallet and date',
+    () async {
     final ledger = await openMemoryLedger('templates_search');
     addTearDown(ledger.dispose);
 
     await ledger.addWallet('Cash', 'Cash', 50000);
     await ledger.addWallet('Bank', 'Bank', 100000);
     final snap = await ledger.snapshot();
-    final cashId = snap.wallets.firstWhere((w) => w['name'] == 'Cash')['id'] as int;
+    final cashId =
+        snap.wallets.firstWhere((w) => w['name'] == 'Cash')['id'] as int;
 
     await ledger.saveExpenseTemplate(
       title: 'Morning tea',

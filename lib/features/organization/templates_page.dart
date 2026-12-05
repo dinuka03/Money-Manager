@@ -88,7 +88,10 @@ class TemplatesPage extends ConsumerWidget {
                   for (final c in categories)
                     DropdownMenuItem(
                       value: c,
-                      child: Text(s.category(c), overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        s.category(c),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (v) => category = v!,

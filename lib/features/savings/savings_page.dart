@@ -248,7 +248,8 @@ class SavingsPage extends ConsumerWidget {
                 final row = rows[index - 1];
                 final target = row['target'] as int;
                 final saved = row['saved'] as int;
-                        final pct = ((saved * 100) / target).clamp(0, 100).round();
+                        final pct =
+                            ((saved * 100) / target).clamp(0, 100).round();
                         final remaining = (target - saved).clamp(0, maxMinor);
                         final targetDt = row['target_date'] != null
                             ? DateTime.tryParse(row['target_date'] as String)
@@ -289,7 +290,9 @@ class SavingsPage extends ConsumerWidget {
                                 ),
                                 if (row['target_date'] != null)
                                   Text(
-                                    daysLeft != null && daysLeft > 0 && remaining > 0
+                                    daysLeft != null &&
+                                            daysLeft > 0 &&
+                                            remaining > 0
                                         ? s.t(
                                             "Target ${row['target_date']} ($daysLeft d · ${lkr((remaining + daysLeft - 1) ~/ daysLeft)}/day)",
                                             "ඉලක්කය ${row['target_date']} (දින $daysLeft · දිනකට ${lkr((remaining + daysLeft - 1) ~/ daysLeft)})",
