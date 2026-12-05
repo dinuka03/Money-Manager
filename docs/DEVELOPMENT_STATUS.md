@@ -1,5 +1,28 @@
 # Development status
 
+## Build 10 Phase 02 Smart Notifications and Feature Improvements
+
+Build `1.0.0+10` advances the database to schema 9 (`planner_tasks`, `expense_templates`, and `notification_entries` for atomic notification idempotency) with full backward-compatible restore support for Build 7/8/9 backups.
+
+- **Smart Meal Notifications**: Breakfast (09:00), Lunch (13:00), and Dinner (19:00) ask *Yes / No / Snooze* (5, 10, 15, or 30 minutes). Tapping *Yes* when unlocked updates the notification with Android `RemoteInput` (`FLAG_MUTABLE`) to enter the cost directly (supporting `0` for free meals), saves atomically via `NotificationLedger` into `moneytrack.db` without opening the dashboard, refreshes quick balances, and shows a post-save confirmation with *Undo*. *No* records a skipped meal with zero expense.
+- **Quick Access Notification & QuickEntryActivity**: Supports *Quick Income*, *Quick Expense* (`RemoteInput` when unlocked), and *Quick Transfer*, optional balance visibility, and a compact dialog-themed `QuickEntryActivity` with wallet, category, amount, and note controls.
+- **Notification Security**: When PIN/biometric protection is enabled (`protectionEnabled`), background `RemoteInput` entry and `QuickEntryActivity` are disabled and actions route through `MainActivity` so `AppProtection` / `ProtectionGate` is never bypassed.
+- **Feature Improvements**: Added editable daily planner tasks (`PlannerPage`), quick expense templates (`TemplatesPage`), expanded transaction search (by category, note, wallet name, amount, and date), enhanced savings goal cards (percentage, remaining amount, days left, and daily pace), configurable default meal wallet, optional encrypted backup reminder, and English/Sinhala notification localization.
+
+[Android verification run 47551539530](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530) passed on commit `326e9c7`. It passed lockfile enforcement, Dart formatting, Flutter static analysis, all Flutter tests (including `test/phase02_test.dart`, schema migrations, and all 8-screen Phase 01 renders), `flutter build apk --debug`, all Android JVM tests (including 4 new `ReminderScheduleTest` tests for amount parsing, meal categories, occurrence keys, and lock gating), debug signature verification, packaged launcher resource checks, both optimized per-ABI release builds, ephemeral test-key signing, and ARM64 size analysis.
+
+| Artifact | Compressed ZIP bytes | Decimal MB |
+| --- | ---: | ---: |
+| Installable optimized test APKs (`arm64-v8a` + `armeabi-v7a`) | 18,313,378 | 18.31 |
+| Unsigned optimized candidates (`arm64-v8a` + `armeabi-v7a`) | 18,243,537 | 18.24 |
+| Universal debug APK | 71,723,144 | 71.72 |
+| Phase 01/02 screen renders (32 PNGs) | 3,357,247 | 3.36 |
+| ARM64 size analysis | 823,102 | 0.82 |
+
+[Installable optimized APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530/artifacts/15946201650) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530/artifacts/15946505643) · [Universal debug](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530/artifacts/15946640051) · [Screen renders](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530/artifacts/15945917197) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47551539530/artifacts/15946351093)
+
+`origin/main` remains unchanged at `14f8085` (PR #1 merging Build 8 `411be2e`). Physical-device verification, permanent owner signing, and Phase 03 remain pending.
+
 ## Build 10 Phase 01 UI
 
 Build `1.0.0+10` refreshes the navigation, Wallets, More, Reports, Add Transaction and Settings without a schema migration. Reports use the shared ledger accounting view for daily income and net spending. Calendar and category drill-downs show the latest 100 matching activity lines. The transaction calculator accepts one arithmetic operation per expression and rounds to minor units. Android expense receipts can be attached before saving.
