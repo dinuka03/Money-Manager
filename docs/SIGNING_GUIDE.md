@@ -54,4 +54,4 @@ The installed JDK on the project PC also has `keytool.exe` next to `java.exe`. I
 
 Provision the same four inputs in GitHub Settings under the protected `android-signing` environment. Use the Build 8 verified application commit `5193b2a` for a `signing-test-8` baseline and the verified Build 9 application commit for `signing-test-9`. Review and approve each protected job. Verify the same certificate and ABI across ARM64 2008 to 2009 or ARM32 1008 to 1009 before testing the in-place upgrade.
 
-The optimized installable test APKs have a temporary certificate generated for each CI run. Use a clean test device or separate test profile for those APKs. Retain existing installations and data for the owner-signed upgrade test.
+The optimized installable test APKs have a temporary certificate generated for each CI run. Use a dedicated test device or isolated emulator without another MoneyTrack installation. Changing profiles on the same device does not bypass Android's package signature check. Retain existing installations and data for the owner-signed upgrade test.

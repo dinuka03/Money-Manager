@@ -4,7 +4,22 @@
 
 Build `1.0.0+9` continues the existing localization and financial work on `develop`. Schema 8 adds bill-payment audit history, split groups and reversals, dated savings goals and optional wallet reservations. The daily planner lists bills and savings dates, Budgets compares monthly spending and tracks no-spend days, and Android provides opt-in private budget alerts.
 
-Remaining release work includes owner provisioning, same-certificate Build 8 to Build 9 upgrades, and the physical-device checklist. Remaining feature work includes the untranslated strings listed in [FEATURES.md](FEATURES.md), editable planner tasks, and whole-group reversals for historical splits only when a reliable group identifier exists.
+[Android verification run 47483697449](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449) passed on application commit `47b5c6b`. It passed dependency lockfile enforcement, formatting, static analysis, 41 Flutter tests, all nine Android JVM tests, debug and optimized test APK signature checks, the packaged launcher resource check and ARM64 size analysis. The Flutter tests include the older schema migration fixtures, reversal and replacement history, atomic split reversal, wallet reservations, budget arithmetic, and locale key preservation.
+
+| APK | Version code | Bytes | Decimal MB |
+| --- | ---: | ---: | ---: |
+| Installable ARM64 test | 2009 | 9,496,387 | 9.50 |
+| Installable ARM32 test | 1009 | 9,119,561 | 9.12 |
+| Unsigned ARM64 candidate | 2009 | 9,454,848 | 9.45 |
+| Unsigned ARM32 candidate | 1009 | 9,077,438 | 9.08 |
+
+The two installable APKs use the same run-specific test certificate with SHA-256 `457310ca7ca83b8da6c5fbf982528c89e694348b53bb2940573f74c9745097a5`. They target package `com.dinuka03.moneytrack` and are suitable for a clean device or emulator. The test certificate differs from both the universal debug certificate and older builds. Android will reject attempts to replace installations signed with other certificates. The original icon source stayed byte-identical. Both large-text dashboard renders match Build 8 exactly. The normal-text renders differ only in the chart weekday initials, which use the current date.
+
+[Installable optimized APKs](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449/artifacts/15917018901) · [Unsigned candidates](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449/artifacts/15917018888) · [Universal debug](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449/artifacts/15917452657) · [Dashboard renders](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449/artifacts/15917800099) · [ARM64 size analysis](https://github.com/dinuka03/Money-Manager/actions/runs/47483697449/artifacts/15917433741)
+
+ADB found no connected device. Complete the owner provisioning in [SIGNING_GUIDE.md](SIGNING_GUIDE.md), sign Build 8 commit `5193b2a` and Build 9 commit `47b5c6b` with the same permanent identity, and complete the [physical-device checklist](TESTING.md) before promotion. No production release was published.
+
+Remaining feature work includes localization of the remaining security, backup, finance, reporting and export strings and Android reminder messages, editable planner tasks, and whole-group reversals for historical splits only when a reliable group identifier exists. Budget alerts are evaluated on ledger refresh while the app is in use. Wallet reservations are planning annotations.
 
 ## Build 8 financial features and release preparation
 
