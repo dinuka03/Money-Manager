@@ -248,24 +248,57 @@ class SavingsPage extends ConsumerWidget {
                 final row = rows[index - 1];
                 final target = row['target'] as int;
                 final saved = row['saved'] as int;
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          row['title'] as String,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text('${lkr(saved)} of ${lkr(target)}'),
-                        if (row['target_date'] != null)
-                          Text(
-                            s.t(
-                              "Target date ${row['target_date']}",
-                              "ඉලක්ක දිනය ${row['target_date']}",
-                            ),
+                        final pct = ((saved * 100) / target).clamp(0, 100).round();
+                        final remaining = (target - saved).clamp(0, maxMinor);
+                        final targetDt = row['target_date'] != null
+                            ? DateTime.tryParse(row['target_date'] as String)
+                            : null;
+                        final daysLeft = targetDt?.difference(
+                          DateTime(
+                            DateTime.now().year,
+                            DateTime.now().month,
+                            DateTime.now().day,
                           ),
+                        ).inDays;
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        row['title'] as String,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                    ),
+                                    Text(
+                                      '$pct%',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelLarge,
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  '${lkr(saved)} of ${lkr(target)} · ${lkr(remaining)} ${s.t('left', 'ඉතිරි')}',
+                                ),
+                                if (row['target_date'] != null)
+                                  Text(
+                                    daysLeft != null && daysLeft > 0 && remaining > 0
+                                        ? s.t(
+                                            "Target ${row['target_date']} ($daysLeft d · ${lkr((remaining + daysLeft - 1) ~/ daysLeft)}/day)",
+                                            "ඉලක්කය ${row['target_date']} (දින $daysLeft · දිනකට ${lkr((remaining + daysLeft - 1) ~/ daysLeft)})",
+                                          )
+                                        : s.t(
+                                            "Target date ${row['target_date']}",
+                                            "ඉලක්ක දිනය ${row['target_date']}",
+                                          ),
+                                  ),
                         if (row['wallet_name'] != null)
                           Text(
                             s.t(

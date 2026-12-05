@@ -18,6 +18,7 @@ import 'features/savings/savings_page.dart';
 import 'features/organization/organization_page.dart';
 import 'features/organization/planner_page.dart';
 import 'features/organization/spending_report.dart';
+import 'features/organization/templates_page.dart';
 import 'features/updates/update_page.dart';
 import 'features/dashboard/dashboard_panels.dart';
 import 'features/dashboard/section_tiles.dart';
@@ -147,6 +148,9 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                   onChanged: (value) {
                     setState(() => lang = value!);
                     widget.prefs.setInt('lang', lang);
+                    if (Platform.isAndroid) {
+                      reminderChannel.invokeMethod<void>('setLang', lang);
+                    }
                     refresh(() {});
                   },
                 ),
@@ -388,7 +392,11 @@ class _DashboardState extends ConsumerState<Dashboard>
       }
       await entry(
         data.wallets,
-        kind: route == 'income' ? EntryKind.income : EntryKind.expense,
+        kind: switch (route) {
+          'income' => EntryKind.income,
+          'transfer' => EntryKind.transfer,
+          _ => EntryKind.expense,
+        },
         initialCategory: mealCategories[route],
       );
     } catch (_) {
@@ -1040,6 +1048,12 @@ class _DashboardState extends ConsumerState<Dashboard>
             Icons.event_note_outlined,
             green,
             const PlannerPage(),
+          ),
+          item(
+            s.t('Expense templates', 'වියදම් අච්චු'),
+            Icons.flash_on_outlined,
+            gold,
+            TemplatesPage(wallets: wallets),
           ),
           item(s.budgets, Icons.pie_chart_outline, purple, const BudgetsPage()),
           item(

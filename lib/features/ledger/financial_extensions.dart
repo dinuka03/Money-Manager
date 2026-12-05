@@ -17,6 +17,12 @@ const _v8Tables = [
   'bill_payment_archive',
 ];
 
+const _v9Tables = [
+  'planner_tasks',
+  'expense_templates',
+  'notification_entries',
+];
+
 String _activeFinance(String kind, String row) =>
     "NOT EXISTS (SELECT 1 FROM financial_reversals x WHERE x.kind = '$kind' AND x.record = $row.id)";
 
@@ -489,5 +495,122 @@ extension FinancialExtensions on Ledger {
         'occurred': time,
       });
     });
+  }
+
+  Future<void> _createV9Extensions(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE planner_tasks (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL,
+      due_day TEXT NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)),
+      created_at INTEGER NOT NULL)''');
+    await db.execute('''CREATE TABLE expense_templates (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL,
+      wallet INTEGER NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK(amount > 0),
+      note TEXT NOT NULL)''');
+    await db.execute('''CREATE TABLE notification_entries (
+      occurrence_key TEXT PRIMARY KEY,
+      entry_id INTEGER REFERENCES entries(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      created_at INTEGER NOT NULL)''');
+  }
+
+  Future<List<LedgerRow>> plannerTasks() async => (await _database).query(
+    'planner_tasks',
+    orderBy: 'done, due_day, id DESC',
+  );
+
+  Future<void> savePlannerTask({
+    int? id,
+    required String title,
+    required String dueDay,
+  }) async {
+    final clean = title.trim();
+    if (clean.isEmpty ||
+        clean.length > 100 ||
+        DateTime.tryParse(dueDay) == null) {
+      throw ArgumentError('Invalid planner task');
+    }
+    if (id == null) {
+      await (await _database).insert('planner_tasks', {
+        'title': clean,
+        'due_day': dueDay,
+        'done': 0,
+        'created_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    } else {
+      await (await _database).update(
+        'planner_tasks',
+        {'title': clean, 'due_day': dueDay},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+  }
+
+  Future<void> togglePlannerTask(int id, bool done) async {
+    await (await _database).update(
+      'planner_tasks',
+      {'done': done ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deletePlannerTask(int id) async {
+    await (await _database).delete(
+      'planner_tasks',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<List<LedgerRow>> expenseTemplates() async =>
+      (await _database).rawQuery('''
+        SELECT t.*, w.name AS wallet_name
+        FROM expense_templates t
+        JOIN wallets w ON w.id = t.wallet
+        ORDER BY t.id DESC
+      ''');
+
+  Future<void> saveExpenseTemplate({
+    int? id,
+    required String title,
+    required int wallet,
+    required String category,
+    required int amount,
+    required String note,
+  }) async {
+    final clean = _financeTitle(title);
+    _requireAmount(amount);
+    if (category.trim().isEmpty) throw ArgumentError('Invalid category');
+    final values = {
+      'title': clean,
+      'wallet': wallet,
+      'category': category.trim(),
+      'amount': amount,
+      'note': note.trim(),
+    };
+    if (id == null) {
+      await (await _database).insert('expense_templates', values);
+    } else {
+      await (await _database).update(
+        'expense_templates',
+        values,
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+  }
+
+  Future<void> deleteExpenseTemplate(int id) async {
+    await (await _database).delete(
+      'expense_templates',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 }

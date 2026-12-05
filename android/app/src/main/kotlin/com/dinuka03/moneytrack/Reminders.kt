@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,7 +21,10 @@ import java.util.Date
 import java.util.Locale
 
 private const val BILL_REMINDER_ID = 1_000_000_006
+private const val BACKUP_REMINDER_ID = 1_000_000_007
 private const val BUDGET_NOTIFICATION_ID = Int.MAX_VALUE - 1
+private const val KEY_MEAL_AMOUNT = "meal_amount"
+private const val KEY_QUICK_AMOUNT = "quick_amount"
 
 internal class Reminders(context: Context) {
     private val app = context.applicationContext
@@ -51,8 +55,37 @@ internal class Reminders(context: Context) {
     private fun read(): List<JSONObject> {
         val saved = store.getString("reminders", null)?.let(::JSONArray) ?: defaults
         val rows = (0 until saved.length()).map { saved.getJSONObject(it) }
-        return if (rows.any { it.getInt("id") == BILL_REMINDER_ID }) rows
+        val withBill = if (rows.any { it.getInt("id") == BILL_REMINDER_ID }) rows
         else rows + default(BILL_REMINDER_ID, "Payment due dates", 540)
+        return if (withBill.any { it.getInt("id") == BACKUP_REMINDER_ID }) withBill
+        else withBill + default(BACKUP_REMINDER_ID, "Encrypted backup reminder", 1200).put("enabled", false).put("days", 64)
+    }
+
+    fun isSinhala(): Boolean = when (store.getInt("lang", 0)) {
+        1 -> false
+        2 -> true
+        else -> Locale.getDefault().language == "si"
+    }
+
+    fun setLang(lang: Int) {
+        check(store.edit().putInt("lang", lang.coerceIn(0, 2)).commit())
+        refreshQuick()
+    }
+
+    fun defaultMealWalletId(): Long = store.getLong("defaultMealWallet", -1L)
+
+    fun setDefaultMealWallet(walletId: Long) {
+        check(store.edit().putLong("defaultMealWallet", walletId).commit())
+    }
+
+    fun mealTitle(id: Int): String {
+        val si = isSinhala()
+        return when (id) {
+            1 -> if (si) "උදෑසන ආහාරය" else "Breakfast"
+            2 -> if (si) "දිවා ආහාරය" else "Lunch"
+            3 -> if (si) "රාත්‍රී ආහාරය" else "Dinner"
+            else -> if (si) "ආහාරය" else "Meal"
+        }
     }
 
     fun state(): Map<String, Any> = mapOf(
@@ -61,6 +94,9 @@ internal class Reminders(context: Context) {
         "quick" to store.getBoolean("quick", false),
         "hideAmounts" to store.getBoolean("hideAmounts", true),
         "snoozeMinutes" to store.getInt("snoozeMinutes", 10),
+        "budgetAlerts" to budgetAlertsEnabled(),
+        "defaultMealWallet" to defaultMealWalletId(),
+        "lang" to store.getInt("lang", 0),
         "reminders" to read().map { reminder ->
             reminder.keys().asSequence().associateWith { reminder.get(it) } +
                 ("next" to store.getLong("next:${reminder.getInt("id")}", 0L))
@@ -92,7 +128,7 @@ internal class Reminders(context: Context) {
             val title = source.getString("title")
             val minute = source.getInt("minute")
             val days = source.getInt("days")
-            require(id in 1..(BILL_REMINDER_ID - 2) || id == BILL_REMINDER_ID)
+            require(id in 1..(BILL_REMINDER_ID - 2) || id == BILL_REMINDER_ID || id == BACKUP_REMINDER_ID)
             require(ids.add(id) && title.isNotBlank() && title.length <= 60 && minute in 0..1439 && days in 1..127)
             val row = default(id, title, minute).put("days", days)
             for (key in listOf("enabled", "sound", "vibration")) row.put(key, source.getBoolean(key))
@@ -105,7 +141,7 @@ internal class Reminders(context: Context) {
             existingAlarm(id)?.let { alarms.cancel(it); it.cancel() }
             notifications.cancel(id)
         }
-        val nextId = maxOf(6, (ids.filterNot { it == BILL_REMINDER_ID }.maxOrNull() ?: 5) + 1)
+        val nextId = maxOf(6, (ids.filterNot { it == BILL_REMINDER_ID || it == BACKUP_REMINDER_ID }.maxOrNull() ?: 5) + 1)
         check(nextId < BILL_REMINDER_ID)
         check(store.edit().clear().putString("reminders", clean.toString()).putInt("nextId", nextId)
             .putBoolean("quick", quick).putBoolean("hideAmounts", hide).putInt("snoozeMinutes", snooze)
@@ -182,26 +218,80 @@ internal class Reminders(context: Context) {
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, delivery)
     }
 
-    private fun broadcast(action: String, id: Int, occurrence: Long = 0L): PendingIntent =
-        PendingIntent.getBroadcast(
-            app, id, Intent(app, ReminderReceiver::class.java).setAction(action)
-                .putExtra("id", id).putExtra("occurrence", occurrence),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun broadcast(action: String, id: Int, occurrence: Long = 0L, mutable: Boolean = false, extraKey: String? = null): PendingIntent {
+        val intent = Intent(app, ReminderReceiver::class.java).setAction(action)
+            .putExtra("id", id).putExtra("occurrence", occurrence)
+        if (extraKey != null) intent.putExtra("occurrenceKey", extraKey)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (mutable && Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getBroadcast(app, id * 31 + action.hashCode(), intent, flags)
+    }
 
     private fun existingAlarm(id: Int): PendingIntent? = PendingIntent.getBroadcast(
-        app, id, Intent(app, ReminderReceiver::class.java).setAction("ring"),
+        app, id * 31 + "ring".hashCode(), Intent(app, ReminderReceiver::class.java).setAction("ring"),
         PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
     )
 
     private fun open(route: String): PendingIntent = moneyTrackRoute(app, route)
 
+    private fun quickEntry(route: String): PendingIntent {
+        if (!canUseBackgroundNotificationEntry(protectionEnabled(app))) return open(route)
+        return PendingIntent.getActivity(
+            app,
+            route.hashCode(),
+            Intent(app, QuickEntryActivity::class.java)
+                .setAction("com.dinuka03.moneytrack.QUICK.$route")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("moneytrackRoute", route),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     fun handle(intent: Intent) {
+        val action = intent.action ?: return
+        if (action == "undo_entry") {
+            val key = intent.getStringExtra("occurrenceKey") ?: return
+            val id = intent.getIntExtra("id", 900_001)
+            NotificationLedger.undoNotificationEntry(app, key)
+            notifications.cancel(id)
+            refreshQuick()
+            return
+        }
+        if (action == "quick_income" || action == "quick_expense") {
+            if (!canUseBackgroundNotificationEntry(protectionEnabled(app))) return
+            val raw = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_QUICK_AMOUNT)?.toString()
+            val amount = parsePositiveMinor(raw)
+            val kind = if (action == "quick_income") "income" else "expense"
+            if (amount == null) {
+                refreshQuick()
+                return
+            }
+            val wallet = NotificationLedger.resolveWallet(app, defaultMealWalletId()) ?: return
+            val cat = if (kind == "income") "Other Income" else "Other Expenses"
+            val key = notificationOccurrenceKey("quick", if (kind == "income") 1 else 2, System.currentTimeMillis())
+            val result = NotificationLedger.saveQuickTransaction(
+                context = app,
+                kind = kind,
+                walletId = wallet.first,
+                targetWalletId = null,
+                amountMinor = amount,
+                category = cat,
+                note = "",
+                occurrenceKey = key,
+            )
+            refreshQuick()
+            if (result is NotificationSaveResult.Saved) {
+                val si = isSinhala()
+                val title = if (kind == "income") (if (si) "ආදායම" else "Income") else (if (si) "වියදම" else "Expense")
+                postSavedConfirmation(900_002, title, amount, key)
+            }
+            return
+        }
         val id = intent.getIntExtra("id", -1)
         val occurrence = intent.getLongExtra("occurrence", 0L)
         val row = read().firstOrNull { it.getInt("id") == id && it.getBoolean("enabled") } ?: return
         if (occurrence <= 0L) return
-        when (val action = intent.action) {
+        when (action) {
             "ring" -> {
                 if (store.getLong("next:$id", 0L) != occurrence || occurrence > System.currentTimeMillis()) return
                 check(store.edit().remove("snooze:$id").putLong("shown:$id", occurrence).commit())
@@ -209,11 +299,65 @@ internal class Reminders(context: Context) {
                 if (canNotify) post(row, occurrence)
                 refreshQuick()
             }
+            "meal_yes" -> {
+                if (id !in 1..3 || store.getLong("shown:$id", 0L) != occurrence) return
+                if (!canUseBackgroundNotificationEntry(protectionEnabled(app))) return
+                if (canNotify) postMealAmountPrompt(row, occurrence)
+            }
+            "meal_amount" -> {
+                if (id !in 1..3 || store.getLong("shown:$id", 0L) != occurrence) return
+                if (!canUseBackgroundNotificationEntry(protectionEnabled(app))) return
+                val raw = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_MEAL_AMOUNT)?.toString()
+                val amount = parseMealAmountMinor(raw)
+                val si = isSinhala()
+                if (amount == null) {
+                    postErrorFallback(id, mealTitle(id), if (si) "වලංගු මුදලක් ඇතුළත් කරන්න" else "Invalid amount. Tap to enter in form.", "meal:$id")
+                    return
+                }
+                val result = NotificationLedger.saveMealFromNotification(
+                    context = app,
+                    mealId = id,
+                    occurrence = occurrence,
+                    amountMinor = amount,
+                    preferredWalletId = defaultMealWalletId(),
+                    noteLabel = mealTitle(id),
+                )
+                when (result) {
+                    is NotificationSaveResult.Saved -> {
+                        check(store.edit().remove("shown:$id").putString("lastAction:$id", "done").commit())
+                        notifications.cancel(id)
+                        refreshQuick()
+                        postSavedConfirmation(
+                            notificationId = id + 100,
+                            title = mealTitle(id),
+                            amountMinor = amount,
+                            occurrenceKey = notificationOccurrenceKey("meal", id, occurrence),
+                        )
+                    }
+                    NotificationSaveResult.SavedFree -> {
+                        check(store.edit().remove("shown:$id").putString("lastAction:$id", "free").commit())
+                        notifications.cancel(id)
+                        postSavedConfirmation(
+                            notificationId = id + 100,
+                            title = mealTitle(id),
+                            amountMinor = 0L,
+                            occurrenceKey = notificationOccurrenceKey("meal", id, occurrence),
+                        )
+                    }
+                    NotificationSaveResult.Duplicate -> {
+                        check(store.edit().remove("shown:$id").commit())
+                        notifications.cancel(id)
+                    }
+                    NotificationSaveResult.MissingWallet, NotificationSaveResult.Failed -> {
+                        postErrorFallback(id, mealTitle(id), if (si) "සුරැකීමට නොහැකි විය. පෝරමය විවෘත කරන්න." else "Could not save. Tap to open form.", "meal:$id")
+                    }
+                }
+            }
             "snooze", "done", "skip" -> {
                 if (store.getLong("shown:$id", 0L) != occurrence) return
                 val edit = store.edit().remove("shown:$id")
                 if (action == "snooze") edit.putLong("snooze:$id", System.currentTimeMillis() + snoozeDelayMillis(store.getInt("snoozeMinutes", 10)))
-                else edit.putString("lastAction:$id", action.orEmpty())
+                else edit.putString("lastAction:$id", action)
                 check(edit.commit())
                 notifications.cancel(id)
                 if (action == "snooze") schedule(row)
@@ -246,25 +390,108 @@ internal class Reminders(context: Context) {
         val id = row.getInt("id")
         val sound = row.getBoolean("sound")
         val vibration = row.getBoolean("vibration")
+        val si = isSinhala()
         val dueCount = if (id == BILL_REMINDER_ID) dueBillCount() else 0L
         if (id == BILL_REMINDER_ID && dueCount == 0L) return
-        val note = when (id) {
-            in 1..3 -> "Log your meal expense."
-            4 -> "Record what you spent today."
-            5 -> if (store.getBoolean("hideAmounts", true) || protectionEnabled(app)) "Open MoneyTrack to review today’s totals." else totals(true)
-            BILL_REMINDER_ID -> if (dueCount == 1L) "One payment is due or overdue." else "$dueCount payments are due or overdue."
-            else -> "Scheduled reminder"
+        val title = when (id) {
+            in 1..3 -> mealTitle(id)
+            4 -> if (si) "දෛනික වියදම් සටහන් කරන්න" else row.getString("title")
+            5 -> if (si) "දෛනික මූල්‍ය සාරාංශය" else row.getString("title")
+            BILL_REMINDER_ID -> if (si) "ගෙවීම් නියමිත දින" else row.getString("title")
+            BACKUP_REMINDER_ID -> if (si) "සංකේතනය කළ උපස්ථ සිහිකැඳවීම" else row.getString("title")
+            else -> row.getString("title")
         }
-        val entry = if (id in 1..3) "meal:$id" else "expense"
+        val snoozeMins = store.getInt("snoozeMinutes", 10)
+        val snoozeLabel = if (si) "මිනි. $snoozeMins කල් දමන්න" else "Snooze $snoozeMins min"
+        if (id in 1..3) {
+            val question = if (si) "ඔබ $title ගත්තාද?" else "Did you have $title?"
+            val locked = protectionEnabled(app)
+            val yesIntent = if (locked) open("meal:$id") else broadcast("meal_yes", id, occurrence)
+            val notification = builder("reminder-$sound-$vibration", sound, vibration, NotificationManager.IMPORTANCE_DEFAULT)
+                .setContentTitle(title).setContentText(question)
+                .setContentIntent(quickEntry("meal:$id"))
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
+                .addAction(action(if (si) "ඔව්" else "Yes", yesIntent))
+                .addAction(action(if (si) "නැත" else "No", broadcast("skip", id, occurrence)))
+                .addAction(action(snoozeLabel, broadcast("snooze", id, occurrence)))
+            notifications.notify(id, notification.build())
+            return
+        }
+        val note = when (id) {
+            4 -> if (si) "අද ඔබ වියදම් කළ දේ සටහන් කරන්න." else "Record what you spent today."
+            5 -> if (store.getBoolean("hideAmounts", true) || protectionEnabled(app))
+                (if (si) "අද දින එකතුව බැලීමට MoneyTrack විවෘත කරන්න." else "Open MoneyTrack to review today’s totals.")
+            else totals(true)
+            BILL_REMINDER_ID -> if (si) "$dueCount ගෙවීම් නියමිත හෝ ප්‍රමාද වී ඇත." else if (dueCount == 1L) "One payment is due or overdue." else "$dueCount payments are due or overdue."
+            BACKUP_REMINDER_ID -> if (si) "ඔබේ මූල්‍ය දත්ත ආරක්ෂිතව උපස්ථ කරන්න." else "Create an encrypted backup of your records."
+            else -> if (si) "සැලසුම් කළ සිහිකැඳවීම" else "Scheduled reminder"
+        }
+        val entry = "expense"
         val notification = builder("reminder-$sound-$vibration", sound, vibration, NotificationManager.IMPORTANCE_DEFAULT)
-            .setContentTitle(row.getString("title")).setContentText(note)
-            .setContentIntent(open(when (id) { 5 -> "open"; BILL_REMINDER_ID -> "bills"; else -> entry }))
+            .setContentTitle(title).setContentText(note)
+            .setContentIntent(open(when (id) { 5 -> "open"; BILL_REMINDER_ID -> "bills"; BACKUP_REMINDER_ID -> "open"; else -> entry }))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
-            .addAction(action("Snooze ${store.getInt("snoozeMinutes", 10)} min", broadcast("snooze", id, occurrence)))
-            .addAction(action("Done", broadcast("done", id, occurrence)))
-            .addAction(action("Skip", broadcast("skip", id, occurrence)))
-        if (id in 1..4) notification.addAction(action("Add expense", open(entry)))
+            .addAction(action(snoozeLabel, broadcast("snooze", id, occurrence)))
+            .addAction(action(if (si) "අවසන්" else "Done", broadcast("done", id, occurrence)))
+            .addAction(action(if (si) "මඟ හරින්න" else "Skip", broadcast("skip", id, occurrence)))
+        if (id == 4) notification.addAction(action(if (si) "වියදමක් එක් කරන්න" else "Add expense", quickEntry(entry)))
         notifications.notify(id, notification.build())
+    }
+
+    private fun postMealAmountPrompt(row: JSONObject, occurrence: Long) {
+        val id = row.getInt("id")
+        val si = isSinhala()
+        val title = mealTitle(id)
+        val prompt = if (si) "$title සඳහා කොපමණ වැය වුණාද?" else "How much did $title cost?"
+        val remoteInput = RemoteInput.Builder(KEY_MEAL_AMOUNT)
+            .setLabel(if (si) "මුදල (නොමිලේ නම් 0)" else "Amount (0 for free)")
+            .build()
+        val replyAction = Notification.Action.Builder(
+            android.graphics.drawable.Icon.createWithResource(app, android.R.drawable.ic_popup_reminder),
+            if (si) "මුදල ඇතුළත් කරන්න" else "Enter amount",
+            broadcast("meal_amount", id, occurrence, mutable = true),
+        ).addRemoteInput(remoteInput).build()
+        val notification = builder("reminder-false-false", false, false, NotificationManager.IMPORTANCE_DEFAULT)
+            .setContentTitle(title)
+            .setContentText(prompt)
+            .setContentIntent(quickEntry("meal:$id"))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .addAction(replyAction)
+            .addAction(action(if (si) "පෝරමය විවෘත කරන්න" else "Open form", quickEntry("meal:$id")))
+            .build()
+        notifications.notify(id, notification)
+    }
+
+    fun postSavedConfirmation(notificationId: Int, title: String, amountMinor: Long, occurrenceKey: String) {
+        if (!canNotify) return
+        val si = isSinhala()
+        val text = if (amountMinor == 0L) {
+            if (si) "$title සටහන් කළා (නොමිලේ)" else "$title recorded (Free)"
+        } else {
+            if (si) "$title සඳහා ${money(amountMinor)} සුරකින ලදී" else "Saved ${money(amountMinor)} for $title"
+        }
+        val undoPending = broadcast("undo_entry", notificationId, extraKey = occurrenceKey)
+        val notification = builder("reminder-false-false", false, false, NotificationManager.IMPORTANCE_LOW)
+            .setContentTitle(if (si) "සුරකින ලදී" else "Saved")
+            .setContentText(text)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .addAction(action(if (si) "පෙර පරිදි" else "Undo", undoPending))
+            .build()
+        notifications.notify(notificationId, notification)
+    }
+
+    private fun postErrorFallback(notificationId: Int, title: String, message: String, route: String) {
+        if (!canNotify) return
+        val notification = builder("reminder-false-false", false, false, NotificationManager.IMPORTANCE_DEFAULT)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setContentIntent(quickEntry(route))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(notificationId, notification)
     }
 
     fun hideProtectedAmounts() {
@@ -278,14 +505,42 @@ internal class Reminders(context: Context) {
             notifications.cancel(id)
             return
         }
-        val hidden = store.getBoolean("hideAmounts", true) || protectionEnabled(app)
-        val text = if (hidden) "Open MoneyTrack or record a transaction." else totals(false)
-        notifications.notify(id, builder("quick", false, false, NotificationManager.IMPORTANCE_LOW)
+        val si = isSinhala()
+        val locked = protectionEnabled(app)
+        val hidden = store.getBoolean("hideAmounts", true) || locked
+        val text = if (hidden) (if (si) "MoneyTrack විවෘත කරන්න හෝ ගනුදෙනුවක් සටහන් කරන්න." else "Open MoneyTrack or record a transaction.") else totals(false)
+        val builder = builder("quick", false, false, NotificationManager.IMPORTANCE_LOW)
             .setContentTitle("MoneyTrack").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open("open")).setOngoing(true).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .addAction(action("Add income", open("income")))
-            .addAction(action("Add expense", open("expense"))).build())
+        if (locked) {
+            builder
+                .addAction(action(if (si) "ආදායම" else "Quick Income", open("income")))
+                .addAction(action(if (si) "වියදම" else "Quick Expense", open("expense")))
+                .addAction(action(if (si) "හුවමාරුව" else "Quick Transfer", open("transfer")))
+        } else {
+            val incomeInput = RemoteInput.Builder(KEY_QUICK_AMOUNT)
+                .setLabel(if (si) "ආදායම් මුදල" else "Income amount").build()
+            val expenseInput = RemoteInput.Builder(KEY_QUICK_AMOUNT)
+                .setLabel(if (si) "වියදම් මුදල" else "Expense amount").build()
+            builder
+                .addAction(
+                    Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(app, android.R.drawable.ic_popup_reminder),
+                        if (si) "ආදායම" else "Quick Income",
+                        broadcast("quick_income", 901, mutable = true),
+                    ).addRemoteInput(incomeInput).build(),
+                )
+                .addAction(
+                    Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(app, android.R.drawable.ic_popup_reminder),
+                        if (si) "වියදම" else "Quick Expense",
+                        broadcast("quick_expense", 902, mutable = true),
+                    ).addRemoteInput(expenseInput).build(),
+                )
+                .addAction(action(if (si) "හුවමාරුව" else "Quick Transfer", quickEntry("transfer")))
+        }
+        notifications.notify(id, builder.build())
     }
 
     fun budgetAlertsEnabled(): Boolean = store.getBoolean("budgetAlerts", false)

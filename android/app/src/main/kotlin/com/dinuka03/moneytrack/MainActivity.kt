@@ -96,6 +96,15 @@ class MainActivity : FlutterActivity() {
                         reminders.budgetAlerts(call.arguments as Map<*, *>)
                         result.success(null)
                     }
+                    "setLang" -> {
+                        reminders.setLang((call.arguments as? Int) ?: 0)
+                        result.success(null)
+                    }
+                    "setDefaultMealWallet" -> {
+                        val walletId = (call.arguments as? Number)?.toLong() ?: -1L
+                        reminders.setDefaultMealWallet(walletId)
+                        result.success(null)
+                    }
                     "takeRoute" -> result.success(notificationRoute.also { notificationRoute = null })
                     "notifications" -> {
                         if (Build.VERSION.SDK_INT >= 33 && !reminders.canNotify &&
@@ -150,7 +159,7 @@ class MainActivity : FlutterActivity() {
         val route = intent?.getStringExtra("moneytrackRoute") ?: return
         intent.removeExtra("moneytrackRoute")
         notificationRoute = route.takeIf {
-            it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills", "food-report", "budgets", "planner")
+            it in setOf("income", "expense", "transfer", "meal:1", "meal:2", "meal:3", "bills", "food-report", "budgets", "planner")
         }
     }
 

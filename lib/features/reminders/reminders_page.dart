@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_l10n.dart';
+import '../ledger/ledger.dart';
 import 'reminder_bridge.dart';
 
 class RemindersPage extends ConsumerStatefulWidget {
@@ -63,6 +64,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   @override
   Widget build(BuildContext context) {
     final s = AppL10n.of(context);
+    final wallets = ref.watch(snapshotProvider).valueOrNull?.wallets ?? [];
     return Scaffold(
       appBar: AppBar(title: Text(s.reminders)),
       body: ref
@@ -170,6 +172,36 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                         ? null
                         : (minutes) => call('snooze', {'minutes': minutes}),
                   ),
+                  if (wallets.isNotEmpty)
+                    DropdownButtonFormField<int>(
+                      initialValue: wallets.any(
+                        (w) => w['id'] == (data['defaultMealWallet'] as int?),
+                      )
+                          ? data['defaultMealWallet'] as int
+                          : -1,
+                      decoration: InputDecoration(
+                        labelText: s.t(
+                          'Default meal wallet',
+                          'පෙරනිමි ආහාර පසුම්බිය',
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: -1,
+                          child: Text(
+                            s.t('First available wallet', 'පළමු පසුම්බිය'),
+                          ),
+                        ),
+                        for (final w in wallets)
+                          DropdownMenuItem(
+                            value: w['id'] as int,
+                            child: Text(w['name'] as String),
+                          ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (id) => call('setDefaultMealWallet', id ?? -1),
+                    ),
                   const Divider(),
                   FilledButton.icon(
                     onPressed: saving ? null : () => edit(),

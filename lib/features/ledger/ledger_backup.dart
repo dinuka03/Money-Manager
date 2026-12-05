@@ -17,7 +17,8 @@ const _legacyBackupTables = [
   'receipts',
 ];
 const _v7BackupTables = [..._legacyBackupTables, ..._extensionTables];
-const _backupTables = [..._v7BackupTables, ..._v8Tables];
+const _v8BackupTables = [..._v7BackupTables, ..._v8Tables];
+const _backupTables = [..._v8BackupTables, ..._v9Tables];
 
 extension LedgerBackup on Ledger {
   Future<void> _createBackupTables(DatabaseExecutor db) async {
@@ -59,8 +60,12 @@ extension LedgerBackup on Ledger {
     final v7 =
         data.length == _v7BackupTables.length &&
         _v7BackupTables.every(data.containsKey);
+    final v8 =
+        data.length == _v8BackupTables.length &&
+        _v8BackupTables.every(data.containsKey);
     if (!v6 &&
         !v7 &&
+        !v8 &&
         (data.length != _backupTables.length ||
             !_backupTables.every(data.containsKey))) {
       throw const FormatException('Backup tables do not match');
@@ -72,8 +77,10 @@ extension LedgerBackup on Ledger {
         final missingInLegacy =
             (v6 &&
                 (_extensionTables.contains(table) ||
-                    _v8Tables.contains(table))) ||
-            (v7 && _v8Tables.contains(table));
+                    _v8Tables.contains(table) ||
+                    _v9Tables.contains(table))) ||
+            (v7 && (_v8Tables.contains(table) || _v9Tables.contains(table))) ||
+            (v8 && _v9Tables.contains(table));
         final source = missingInLegacy ? const [] : data[table];
         if (source is! List) {
           throw const FormatException('Invalid backup table');

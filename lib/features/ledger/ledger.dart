@@ -135,7 +135,7 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
@@ -145,6 +145,7 @@ class Ledger {
           if (from < 6) await _createBackupTables(db);
           if (from < 7) await _createFinancialExtensions(db);
           if (from < 8) await _createV8Extensions(db);
+          if (from < 9) await _createV9Extensions(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -171,6 +172,7 @@ class Ledger {
           await _createBackupTables(db);
           await _createFinancialExtensions(db);
           await _createV8Extensions(db);
+          await _createV9Extensions(db);
         },
       ),
     );
@@ -835,18 +837,22 @@ class Ledger {
     bool mealsOnly = false,
   }) async {
     final query = search.trim();
+    final parsedAmount = query.isEmpty ? null : parseMinor(query);
     final clauses = [
-      if (before != null) '(occurred < ? OR (occurred = ? AND id < ?))',
+      if (before != null) '(entries.occurred < ? OR (entries.occurred = ? AND entries.id < ?))',
       if (mealsOnly)
-        "kind = 'expense' AND category IN (?, ?, ?)"
+        "entries.kind = 'expense' AND entries.category IN (?, ?, ?)"
       else if (kind != null)
-        'kind = ?',
-      if (wallet != null) '(wallet = ? OR target = ?)',
-      if (from != null) 'occurred >= ?',
-      if (until != null) 'occurred < ?',
+        'entries.kind = ?',
+      if (wallet != null) '(entries.wallet = ? OR entries.target = ?)',
+      if (from != null) 'entries.occurred >= ?',
+      if (until != null) 'entries.occurred < ?',
       if (query.isNotEmpty)
-        '(instr(lower(category), lower(?)) > 0 OR '
-            'instr(lower(note), lower(?)) > 0)',
+        '(instr(lower(entries.category), lower(?)) > 0 OR '
+            'instr(lower(entries.note), lower(?)) > 0 OR '
+            'instr(date(entries.occurred / 1000.0, \'unixepoch\', \'localtime\'), ?) > 0 OR '
+            'EXISTS (SELECT 1 FROM wallets w WHERE (w.id = entries.wallet OR w.id = entries.target) AND instr(lower(w.name), lower(?)) > 0)'
+            '${parsedAmount != null && parsedAmount > 0 ? ' OR entries.amount = ?' : ''})',
     ];
     final arguments = [
       if (before != null) ...[before.occurred, before.occurred, before.id],
@@ -854,7 +860,13 @@ class Ledger {
       if (wallet != null) ...[wallet, wallet],
       if (from != null) from.millisecondsSinceEpoch,
       if (until != null) until.millisecondsSinceEpoch,
-      if (query.isNotEmpty) ...[query, query],
+      if (query.isNotEmpty) ...[
+        query,
+        query,
+        query,
+        query,
+        if (parsedAmount != null && parsedAmount > 0) parsedAmount,
+      ],
     ];
     return (await _database).rawQuery(
       '''SELECT entries.*, x.reversed_at FROM entries
