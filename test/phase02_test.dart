@@ -42,9 +42,7 @@ void main() {
     expect(await ledger.plannerTasks(), isEmpty);
   });
 
-  test(
-    'expense templates support CRUD and search by amount, wallet and date',
-    () async {
+  test('templates and search by amount, wallet and date', () async {
     final ledger = await openMemoryLedger('templates_search');
     addTearDown(ledger.dispose);
 

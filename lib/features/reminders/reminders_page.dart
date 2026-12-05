@@ -174,9 +174,11 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   ),
                   if (wallets.isNotEmpty)
                     DropdownButtonFormField<int>(
-                      initialValue: wallets.any(
-                        (w) => w['id'] == (data['defaultMealWallet'] as int?),
-                      )
+                      initialValue:
+                          wallets.any(
+                            (w) =>
+                                w['id'] == (data['defaultMealWallet'] as int?),
+                          )
                           ? data['defaultMealWallet'] as int
                           : -1,
                       decoration: InputDecoration(
