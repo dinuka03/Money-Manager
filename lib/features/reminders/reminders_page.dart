@@ -67,7 +67,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
     final wallets = ref.watch(snapshotProvider).valueOrNull?.wallets ?? [];
     final reminderData = ref.watch(remindersProvider).valueOrNull;
     final configured = reminderData?['defaultMealWallet'] as int?;
-    final mealWallet = wallets.any((w) => w['id'] == configured) ? configured : -1;
+    final hasWallet = wallets.any((w) => w['id'] == configured);
+    final mealWallet = hasWallet ? configured : -1;
     return Scaffold(
       appBar: AppBar(title: Text(s.reminders)),
       body: ref
