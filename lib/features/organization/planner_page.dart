@@ -45,7 +45,8 @@ class PlannerPage extends ConsumerWidget {
     final s = AppL10n.of(context);
     final form = GlobalKey<FormState>();
     var title = existing?['title'] as String? ?? '';
-    var dueDay = existing?['due_day'] as String? ?? financialDay(DateTime.now());
+    final fallbackDay = financialDay(DateTime.now());
+    var dueDay = existing?['due_day'] as String? ?? fallbackDay;
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
