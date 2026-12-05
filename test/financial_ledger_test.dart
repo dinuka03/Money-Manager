@@ -87,7 +87,10 @@ void main() {
         wallet: wallet,
         category: 'Food and Drinks / Lunch',
       );
-      expect(activity.map((row) => row['amount']), unorderedEquals([1500, -400]));
+      expect(
+        activity.map((row) => row['amount']),
+        unorderedEquals([1500, -400]),
+      );
       expect((await ledger.mealTotals(now)).single['month'], 1100);
       expect((await ledger.snapshot()).wallets.single['balance'], 8900);
     },

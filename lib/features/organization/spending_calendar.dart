@@ -150,10 +150,7 @@ class SpendingCalendar extends StatelessWidget {
               child: Wrap(
                 spacing: 8,
                 children: [
-                  Text(
-                    '● Income',
-                    style: TextStyle(color: Color(0xff059669)),
-                  ),
+                  Text('● Income', style: TextStyle(color: Color(0xff059669))),
                   Text(
                     '● Expenses',
                     style: TextStyle(color: Color(0xff2563eb)),
