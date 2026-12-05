@@ -14,7 +14,13 @@ The supplied PNG is stored unchanged at `assets/branding/app_icon.png`. Android 
 | Gold base accent | `#EAB308` | `#EAB308` |
 | Error | `#DC2626` | `#E5484D` |
 | Primary text | `#111827` | `#FFFFFF` |
-| Secondary text | `#374151` | `#B0B0B0` |
-| Border variant | `#D1D5DB` | `#262626` |
+| Secondary text | `#6B7280` | `#B0B0B0` |
+| Border variant | `#E5E7EB` | `#262626` |
 
-Material 3 generates accessible accent foregrounds from the base accents. Light blue and yellow tint surfaces are reserved for future features. The current app uses system fonts.
+Material 3 generates accessible accent foregrounds from the base accents. Emerald highlights the active destination, with charcoal or gray for inactive destinations. Compact rounded icon backgrounds use emerald, royal blue, golden yellow, purple and pink. The current app uses system fonts.
+
+Phase 01 uses a wallet total and separate edit and history actions. More groups financial management, planning, reports, and settings. Home keeps the balance and quick actions above the chart, with private amounts in the daily and budget cards.
+
+Reports aggregate the existing net activity view by wallet and date. Bar groups include empty days and place credits below zero. The donut divides only positive category totals by their sum and lists credits separately. Calendar intensity reflects positive net spending. Separate markers show income, expenses and due dates. Tap a category or a day to review ledger activity. The activity preview shows the latest 100 rows.
+
+The Add screen uses an integer-minor-unit calculator with one arithmetic operation at a time. The Android receipt picker keeps image data local and saves attachments in the same transaction as the expense. Settings retains appearance and language preferences and links to reminder, security, backup and update controls.

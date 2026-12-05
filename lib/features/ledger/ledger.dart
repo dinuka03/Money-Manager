@@ -367,19 +367,29 @@ class Ledger {
     });
   }
 
-  Future<List<LedgerRow>> reportActivity(DateTime from, DateTime through, {
-    int? wallet, String? category,
+  Future<List<LedgerRow>> reportActivity(
+    DateTime from,
+    DateTime through, {
+    int? wallet,
+    String? category,
   }) async {
     final start = DateTime(from.year, from.month, from.day);
     final end = DateTime(through.year, through.month, through.day + 1);
-    return (await _database).rawQuery('''
+    return (await _database).rawQuery(
+      '''
       SELECT kind, category, amount, occurred, wallets.name AS wallet_name
       FROM money_activity JOIN wallets ON wallets.id = money_activity.wallet
       WHERE kind IN ('income','expense') AND occurred >= ? AND occurred < ?
       ${wallet == null ? '' : 'AND wallet = ?'}
       ${category == null ? '' : "AND kind = 'expense' AND category = ?"}
       ORDER BY occurred DESC LIMIT 100''',
-      [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch, ?wallet, ?category]);
+      [
+        start.millisecondsSinceEpoch,
+        end.millisecondsSinceEpoch,
+        ?wallet,
+        ?category,
+      ],
+    );
   }
 
   Future<void> addListItem(String kind, String title) async {
@@ -762,12 +772,20 @@ class Ledger {
         if (links.isNotEmpty) {
           throw StateError('This transaction has linked records');
         }
-        final changed = await tx.update('entries', values, where: 'id = ?', whereArgs: [id]);
+        final changed = await tx.update(
+          'entries',
+          values,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
         if (changed != 1) throw StateError('Transaction no longer exists');
         entry = id;
       }
       if (receipt != null) {
-        await tx.insert('receipts', {'entry': entry, 'image': receipt}, conflictAlgorithm: ConflictAlgorithm.replace);
+        await tx.insert('receipts', {
+          'entry': entry,
+          'image': receipt,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }

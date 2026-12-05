@@ -25,7 +25,9 @@ String lkr(int amount) {
 int? calculatorMinor(String input) {
   final plain = parseMinor(input);
   if (plain != null) return plain;
-  final expression = RegExp(r'^([0-9.]+)\s*([+−×÷-])\s*([0-9.]+)$').firstMatch(input.trim());
+  final expression = RegExp(
+    r'^([0-9.]+)\s*([+−×÷-])\s*([0-9.]+)$',
+  ).firstMatch(input.trim());
   if (expression == null) return null;
   final left = parseMinor(expression[1]!);
   final right = parseMinor(expression[3]!);
@@ -41,5 +43,7 @@ int? calculatorMinor(String input) {
     '÷' when b != BigInt.zero => (a * hundred + b ~/ two) ~/ b,
     _ => -BigInt.one,
   };
-  return value < BigInt.zero || value > BigInt.from(maxMinor) ? null : value.toInt();
+  return value < BigInt.zero || value > BigInt.from(maxMinor)
+      ? null
+      : value.toInt();
 }

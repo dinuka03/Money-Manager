@@ -1,5 +1,11 @@
 # Development status
 
+## Build 10 Phase 01 UI
+
+Build `1.0.0+10` refreshes the navigation, Wallets, More, Reports, Add Transaction and Settings without a schema migration. Reports use the shared ledger accounting view for daily income and net spending. Calendar and category drill-downs show the latest 100 matching activity lines. The transaction calculator accepts one arithmetic operation per expression and rounds to minor units. Android expense receipts can be attached before saving.
+
+Only the written Phase 01 brief was available in the attachment directory. The new screens follow that brief and the existing approved Home and launcher branding. Wallet creation still accepts the existing Cash and Bank types in schema 8. The UI defines Card and Savings icon treatments, and support for creating those wallet types requires a separate data-model change.
+
 ## Build 9 continuation
 
 Build `1.0.0+9` continues the existing localization and financial work on `develop`. Schema 8 adds bill-payment audit history, split groups and reversals, dated savings goals and optional wallet reservations. The daily planner lists bills and savings dates, Budgets compares monthly spending and tracks no-spend days, and Android provides opt-in private budget alerts.

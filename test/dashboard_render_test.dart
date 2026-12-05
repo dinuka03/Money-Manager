@@ -79,24 +79,30 @@ void main() {
                       ],
                     ),
                   ),
-                  homeHighlightsProvider.overrideWith((ref) async => (
-                    spent: 125000, budget: null, bill: null,
-                  )),
-                  reportProvider.overrideWith((ref, filter) async => (
-                    categories: <LedgerRow>[
-                      {'category': 'Food and Drinks', 'total': 50000},
-                      {'category': 'Transport', 'total': 34000},
-                      {'category': 'Shopping', 'total': -1200},
-                    ],
-                    days: <LedgerRow>[
-                      {'day': financialDay(now), 'income': 125000, 'total': 50000},
-                    ],
-                    income: 125000,
-                    expense: 82800,
-                  )),
-                  planningDatesProvider.overrideWith((ref) async => [
-                    (date: DateUtils.dateOnly(now), wallet: 1),
-                  ]),
+                  homeHighlightsProvider.overrideWith(
+                    (ref) async => (spent: 125000, budget: null, bill: null),
+                  ),
+                  reportProvider.overrideWith(
+                    (ref, filter) async => (
+                      categories: <LedgerRow>[
+                        {'category': 'Food and Drinks', 'total': 50000},
+                        {'category': 'Transport', 'total': 34000},
+                        {'category': 'Shopping', 'total': -1200},
+                      ],
+                      days: <LedgerRow>[
+                        {
+                          'day': financialDay(now),
+                          'income': 125000,
+                          'total': 50000,
+                        },
+                      ],
+                      income: 125000,
+                      expense: 82800,
+                    ),
+                  ),
+                  planningDatesProvider.overrideWith(
+                    (ref) async => [(date: DateUtils.dateOnly(now), wallet: 1)],
+                  ),
                   remindersProvider.overrideWith(
                     (ref) async => {
                       'reminders': [
@@ -154,10 +160,12 @@ void main() {
               }
             });
           }
+
           Future<void> tab(String name) async {
             await tester.tap(find.widgetWithText(NavigationDestination, name));
             await tester.pumpAndSettle();
           }
+
           await capture('home');
           await tab('Wallets');
           expect(find.text('Total wallet balance'), findsOneWidget);
@@ -176,11 +184,16 @@ void main() {
           await tester.tap(find.byTooltip('Settings'));
           await tester.pumpAndSettle();
           await capture('settings');
-          final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator).first,
+          );
           navigator.pop();
-          navigator.push<void>(MaterialPageRoute(
-            builder: (_) => const EntryForm(wallets: wallets, start: EntryKind.expense),
-          ));
+          navigator.push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  const EntryForm(wallets: wallets, start: EntryKind.expense),
+            ),
+          );
           await tester.pumpAndSettle();
           expect(find.text('Amount (LKR)'), findsOneWidget);
           await capture('add');

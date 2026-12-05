@@ -81,6 +81,13 @@ void main() {
       expect(report.income, 0);
       expect(report.expense, 1100);
       expect(report.days.single['total'], 1100);
+      final activity = await ledger.reportActivity(
+        now,
+        now,
+        wallet: wallet,
+        category: 'Food and Drinks / Lunch',
+      );
+      expect(activity.map((row) => row['amount']), unorderedEquals([1500, -400]));
       expect((await ledger.mealTotals(now)).single['month'], 1100);
       expect((await ledger.snapshot()).wallets.single['balance'], 8900);
     },

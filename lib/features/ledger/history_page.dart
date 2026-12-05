@@ -8,7 +8,12 @@ import 'ledger.dart';
 import 'money.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
-  const HistoryPage({super.key, required this.wallets, this.mealsOnly = false, this.initialWallet});
+  const HistoryPage({
+    super.key,
+    required this.wallets,
+    this.mealsOnly = false,
+    this.initialWallet,
+  });
 
   final List<LedgerRow> wallets;
   final bool mealsOnly;

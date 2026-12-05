@@ -38,7 +38,10 @@ class SpendingCalendar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final first = local.firstDayOfWeekIndex;
     final cells = monthCells(range.start, first);
-    final peak = totals.values.fold<int>(1, (max, value) => value > max ? value : max);
+    final peak = totals.values.fold<int>(
+      1,
+      (max, value) => value > max ? value : max,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -73,43 +76,95 @@ class SpendingCalendar extends StatelessWidget {
                               message:
                                   '${local.formatFullDate(date)} · ${lkr(totals[date] ?? 0)}',
                               child: InkWell(
-                                onTap: onSelected == null ? null : () => onSelected!(date),
+                                onTap: onSelected == null
+                                    ? null
+                                    : () => onSelected!(date),
                                 borderRadius: BorderRadius.circular(10),
                                 child: Ink(
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(10),
                                     border: DateUtils.isSameDay(date, selected)
-                                      ? Border.all(color: colors.primary, width: 2)
-                                      : DateUtils.isSameDay(date, DateTime.now())
+                                        ? Border.all(
+                                            color: colors.primary,
+                                            width: 2,
+                                          )
+                                        : DateUtils.isSameDay(
+                                            date,
+                                            DateTime.now(),
+                                          )
                                         ? Border.all(color: colors.outline)
                                         : null,
                                     color: (totals[date] ?? 0) > 0
-                                      ? colors.primary.withValues(alpha: 0.08 + 0.22 * (totals[date] ?? 0) / peak)
-                                      : null,
+                                        ? colors.primary.withValues(
+                                            alpha:
+                                                0.08 +
+                                                0.22 *
+                                                    (totals[date] ?? 0) /
+                                                    peak,
+                                          )
+                                        : null,
                                   ),
-                                child: Column(
-                                children: [
-                                  const SizedBox(height: 6),
-                                  Text('${date.day}'),
-                                  const SizedBox(height: 2),
-                                  SizedBox(
-                                    height: 5,
-                                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      if ((income[date] ?? 0) != 0) const Icon(Icons.circle, size: 5, color: Color(0xff059669)),
-                                      if ((totals[date] ?? 0) != 0) const Icon(Icons.circle, size: 5, color: Color(0xff2563eb)),
-                                      if (due.contains(date)) const Icon(Icons.circle, size: 5, color: Color(0xffeab308)),
-                                    ]),
+                                  child: Column(
+                                    children: [
+                                      const SizedBox(height: 6),
+                                      Text('${date.day}'),
+                                      const SizedBox(height: 2),
+                                      SizedBox(
+                                        height: 5,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            if ((income[date] ?? 0) != 0)
+                                              const Icon(
+                                                Icons.circle,
+                                                size: 5,
+                                                color: Color(0xff059669),
+                                              ),
+                                            if ((totals[date] ?? 0) != 0)
+                                              const Icon(
+                                                Icons.circle,
+                                                size: 5,
+                                                color: Color(0xff2563eb),
+                                              ),
+                                            if (due.contains(date))
+                                              const Icon(
+                                                Icons.circle,
+                                                size: 5,
+                                                color: Color(0xffeab308),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                    ],
                                   ),
-                                  const SizedBox(height: 6),
-                                ],
-                              ),
-                              ),
+                                ),
                               ),
                             ),
                     ),
                 ],
               ),
-            const Padding(padding: EdgeInsets.all(6), child: Text('● Income   ● Expenses   ● Due dates')),
+            const Padding(
+              padding: EdgeInsets.all(6),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  Text(
+                    '● Income',
+                    style: TextStyle(color: Color(0xff059669)),
+                  ),
+                  Text(
+                    '● Expenses',
+                    style: TextStyle(color: Color(0xff2563eb)),
+                  ),
+                  Text(
+                    '● Due dates',
+                    style: TextStyle(color: Color(0xffa16207)),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
