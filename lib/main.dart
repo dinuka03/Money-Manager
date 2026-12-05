@@ -58,6 +58,9 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) {
+      reminderChannel.invokeMethod<void>('setLang', lang).catchError((_) {});
+    }
   }
 
   @override
@@ -231,13 +234,20 @@ class _MoneyTrackState extends State<MoneyTrack> with WidgetsBindingObserver {
                       MaterialPageRoute<void>(
                         builder: (_) => BackupPage(
                           prefs: widget.prefs,
-                          onRestored: () => setState(() {
-                            mode = widget.prefs.getInt('mode') ?? 0;
-                            accent = widget.prefs.getInt('accent') ?? 0;
-                            lang = widget.prefs.getInt('lang') ?? 0;
-                            reduced = widget.prefs.getBool('reduced') ?? false;
-                            hidden = widget.prefs.getBool('hidden') ?? false;
-                          }),
+                          onRestored: () {
+                            setState(() {
+                              mode = widget.prefs.getInt('mode') ?? 0;
+                              accent = widget.prefs.getInt('accent') ?? 0;
+                              lang = widget.prefs.getInt('lang') ?? 0;
+                              reduced = widget.prefs.getBool('reduced') ?? false;
+                              hidden = widget.prefs.getBool('hidden') ?? false;
+                            });
+                            if (Platform.isAndroid) {
+                              reminderChannel
+                                  .invokeMethod<void>('setLang', lang)
+                                  .catchError((_) {});
+                            }
+                          },
                         ),
                       ),
                     ),
