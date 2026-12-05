@@ -19,5 +19,8 @@
         <TextView android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center"
             android:text="@string/moneytrack_widget_food" android:textColor="#FFFFFF" />
+        <TextView android:id="@+id/widget_planner" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center"
+            android:visibility="gone" android:text="@string/moneytrack_widget_planner" android:textColor="#FFFFFF" />
     </LinearLayout>
 </LinearLayout>

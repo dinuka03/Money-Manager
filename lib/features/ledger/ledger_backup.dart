@@ -16,7 +16,8 @@ const _legacyBackupTables = [
   'bill_payments',
   'receipts',
 ];
-const _backupTables = [..._legacyBackupTables, ..._extensionTables];
+const _v7BackupTables = [..._legacyBackupTables, ..._extensionTables];
+const _backupTables = [..._v7BackupTables, ..._v8Tables];
 
 extension LedgerBackup on Ledger {
   Future<void> _createBackupTables(DatabaseExecutor db) async {
@@ -52,10 +53,14 @@ extension LedgerBackup on Ledger {
     Map<String, Object?> data, {
     required String preferences,
   }) async {
-    final legacy =
+    final v6 =
         data.length == _legacyBackupTables.length &&
         _legacyBackupTables.every(data.containsKey);
-    if (!legacy &&
+    final v7 =
+        data.length == _v7BackupTables.length &&
+        _v7BackupTables.every(data.containsKey);
+    if (!v6 &&
+        !v7 &&
         (data.length != _backupTables.length ||
             !_backupTables.every(data.containsKey))) {
       throw const FormatException('Backup tables do not match');
@@ -64,9 +69,12 @@ extension LedgerBackup on Ledger {
       final tables = <String, List<LedgerRow>>{};
       var total = 0;
       for (final table in _backupTables) {
-        final source = legacy && _extensionTables.contains(table)
-            ? const []
-            : data[table];
+        final missingInLegacy =
+            (v6 &&
+                (_extensionTables.contains(table) ||
+                    _v8Tables.contains(table))) ||
+            (v7 && _v8Tables.contains(table));
+        final source = missingInLegacy ? const [] : data[table];
         if (source is! List) {
           throw const FormatException('Invalid backup table');
         }
@@ -188,6 +196,12 @@ Future<void> _validateRestoredLedger(DatabaseExecutor db) async {
     UNION ALL SELECT 1 FROM savings_movements GROUP BY goal HAVING SUM(amount) < 0
     UNION ALL SELECT 1 FROM bill_payments p JOIN entries e ON e.id = p.entry
     WHERE e.kind <> 'expense'
+    UNION ALL SELECT 1 FROM entry_reversals x
+    WHERE EXISTS (SELECT 1 FROM refunds r WHERE r.original = x.entry AND ${_activeFinance('refund', 'r')})
+       OR EXISTS (SELECT 1 FROM shared_expense_shares s WHERE s.original = x.entry)
+    UNION ALL SELECT 1 FROM bill_payment_archive a
+    WHERE NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = a.entry)
+       OR EXISTS (SELECT 1 FROM bill_payments p WHERE p.entry = a.entry)
     LIMIT 1''',
   );
   if (invalid.isNotEmpty) throw const FormatException('Invalid linked amounts');

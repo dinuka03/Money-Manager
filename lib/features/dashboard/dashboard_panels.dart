@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_l10n.dart';
 import '../ledger/money.dart';
 
 class BalancePanel extends StatelessWidget {
@@ -20,6 +21,7 @@ class BalancePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final divider = theme.colorScheme.onSecondaryContainer.withValues(
@@ -35,14 +37,14 @@ class BalancePanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Total balance',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    s.totalBalance,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 IconButton(
-                  tooltip: hidden ? 'Show balance' : 'Hide balance',
+                  tooltip: hidden ? s.showBalance : s.hideBalance,
                   onPressed: toggle,
                   icon: Icon(
                     hidden
@@ -64,12 +66,12 @@ class BalancePanel extends StatelessWidget {
               builder: (context, space) {
                 final metrics = [
                   _MonthlyMetric(
-                    title: 'Income',
+                    title: s.income,
                     amount: income,
                     accent: Color(dark ? 0xff10b981 : 0xff047857),
                   ),
                   _MonthlyMetric(
-                    title: 'Expenses',
+                    title: s.expenses,
                     amount: expense,
                     accent: Color(dark ? 0xffff9599 : 0xffb91c1c),
                   ),

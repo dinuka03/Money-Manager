@@ -64,7 +64,8 @@ extension FinancialLedger on Ledger {
         '''SELECT e.amount, e.occurred,
         COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.original = e.id AND ${_activeFinance('refund', 'r')}), 0) +
         COALESCE((SELECT SUM(s.amount) FROM shared_expense_shares s WHERE s.original = e.id), 0) AS refunded
-        FROM entries e WHERE e.id = ? AND e.kind = 'expense' ''',
+        FROM entries e WHERE e.id = ? AND e.kind = 'expense'
+          AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)''',
         [original],
       );
       final entry = matches.singleOrNull;
@@ -198,20 +199,28 @@ extension FinancialLedger on Ledger {
       throw ArgumentError('Split lines must add up to the expense total');
     }
     await (await _database).transaction((tx) async {
-      final batch = tx.batch();
+      final time = date.millisecondsSinceEpoch;
+      final trimmed = note.trim();
+      final group = await tx.insert('split_groups', {
+        'note': trimmed,
+        'occurred': time,
+      });
       for (final part in parts) {
-        batch.insert('entries', {
+        final entry = await tx.insert('entries', {
           'kind': 'expense',
           'wallet': wallet,
           'amount': part.amount,
           'category': part.category,
-          'note': note.trim().isEmpty
+          'note': trimmed.isEmpty
               ? 'Split expense'
-              : 'Split expense: ${note.trim()}',
-          'occurred': date.millisecondsSinceEpoch,
+              : 'Split expense: $trimmed',
+          'occurred': time,
+        });
+        await tx.insert('split_group_entries', {
+          'entry': entry,
+          'split_group': group,
         });
       }
-      await batch.commit(noResult: true);
     });
   }
 
@@ -272,11 +281,34 @@ extension FinancialLedger on Ledger {
         'note': bill['title'],
         'occurred': paid.millisecondsSinceEpoch,
       });
-      await tx.insert('bill_payments', {
-        'bill': id,
-        'due': expectedDue,
-        'entry': entry,
-      });
+      final existingPayment = await tx.rawQuery(
+        '''SELECT p.entry, x.reversed_at FROM bill_payments p
+        LEFT JOIN entry_reversals x ON x.entry = p.entry
+        WHERE p.bill = ? AND p.due = ?''',
+        [id, expectedDue],
+      );
+      if (existingPayment.isNotEmpty) {
+        if (existingPayment.single['reversed_at'] == null) {
+          throw StateError('Payment already recorded');
+        }
+        await tx.insert('bill_payment_archive', {
+          'entry': existingPayment.single['entry'],
+          'bill': id,
+          'due': expectedDue,
+        });
+        await tx.update(
+          'bill_payments',
+          {'entry': entry},
+          where: 'bill = ? AND due = ?',
+          whereArgs: [id, expectedDue],
+        );
+      } else {
+        await tx.insert('bill_payments', {
+          'bill': id,
+          'due': expectedDue,
+          'entry': entry,
+        });
+      }
       final frequency = bill['frequency'] as String;
       final ordinal = (bill['ordinal'] as int) + 1;
       final next = frequency == 'once'

@@ -64,7 +64,7 @@ void main() {
       final modified = {
         ...backup,
         'entries': [
-          {...row, 'wallet': 90909},
+          {...backup['entries']!.single, 'wallet': 90909},
         ],
       };
       await expectLater(
@@ -103,6 +103,11 @@ void main() {
       await previous.dispose();
       final raw = await databaseFactoryFfi.openDatabase(path);
       for (final table in [
+        'bill_payment_archive',
+        'savings_goal_meta',
+        'split_group_entries',
+        'split_groups',
+        'entry_reversals',
         'financial_reversals',
         'shared_expense_receipts',
         'shared_expense_shares',
@@ -132,6 +137,11 @@ void main() {
       await ledger.saveReceipt(id, receipt);
       final legacy = await ledger.backupRows();
       for (final table in [
+        'bill_payment_archive',
+        'savings_goal_meta',
+        'split_group_entries',
+        'split_groups',
+        'entry_reversals',
         'financial_reversals',
         'shared_expense_receipts',
         'shared_expense_shares',

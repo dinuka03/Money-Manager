@@ -70,6 +70,7 @@ internal class Reminders(context: Context) {
         .put("rows", JSONArray(read()))
         .put("quick", store.getBoolean("quick", false))
         .put("hideAmounts", store.getBoolean("hideAmounts", true))
+        .put("budgetAlerts", budgetAlertsEnabled())
         .put("snooze", store.getInt("snoozeMinutes", 10)).toString()
 
     fun restoreSettings(payload: String, apply: Boolean) {
@@ -79,6 +80,7 @@ internal class Reminders(context: Context) {
         val snooze = settings.getInt("snooze")
         val quick = settings.getBoolean("quick")
         val hide = settings.getBoolean("hideAmounts")
+        val wantsBudgetAlerts = if (settings.has("budgetAlerts")) settings.getBoolean("budgetAlerts") else false
         snoozeDelayMillis(snooze)
         require(rows.length() in 6..3000)
         val ids = mutableSetOf<Int>()
@@ -105,7 +107,9 @@ internal class Reminders(context: Context) {
         val nextId = maxOf(6, (ids.filterNot { it == BILL_REMINDER_ID }.maxOrNull() ?: 5) + 1)
         check(nextId < BILL_REMINDER_ID)
         check(store.edit().clear().putString("reminders", clean.toString()).putInt("nextId", nextId)
-            .putBoolean("quick", quick).putBoolean("hideAmounts", hide).putInt("snoozeMinutes", snooze).commit())
+            .putBoolean("quick", quick).putBoolean("hideAmounts", hide).putInt("snoozeMinutes", snooze)
+            .putBoolean("budgetAlerts", wantsBudgetAlerts).commit())
+        notifications.cancel(7010)
         reconcile()
     }
 
@@ -281,6 +285,36 @@ internal class Reminders(context: Context) {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .addAction(action("Add income", open("income")))
             .addAction(action("Add expense", open("expense"))).build())
+    }
+
+    fun budgetAlertsEnabled(): Boolean = store.getBoolean("budgetAlerts", false)
+
+    fun setBudgetAlerts(enabled: Boolean) {
+        check(store.edit().putBoolean("budgetAlerts", enabled).commit())
+        if (!enabled) notifications.cancel(7010)
+    }
+
+    fun budgetAlerts(values: Map<*, *>) {
+        if (!budgetAlertsEnabled() || !canNotify) return
+        val edit = store.edit()
+        var advance = 0
+        for (period in listOf("daily", "weekly", "monthly")) {
+            val value = values[period] as? Map<*, *> ?: continue
+            val level = value["level"] as? Int ?: continue
+            val start = value["start"] as? String ?: continue
+            if (level !in 1..2 || !start.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) continue
+            val previous = store.getString("budgetAlert:$period", null)
+            if (previous == "$start:2" || previous == "$start:$level") continue
+            edit.putString("budgetAlert:$period", "$start:$level")
+            advance = maxOf(advance, level)
+        }
+        if (advance == 0) return
+        check(edit.commit())
+        notifications.notify(7010, builder("budget-alerts", false, false, NotificationManager.IMPORTANCE_DEFAULT)
+            .setContentTitle(app.getString(R.string.moneytrack_budget_alert))
+            .setContentText(app.getString(if (advance == 2) R.string.moneytrack_budget_reached else R.string.moneytrack_budget_near))
+            .setContentIntent(open("budgets")).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true).build())
     }
 
     private fun dueBillCount(): Long = try {

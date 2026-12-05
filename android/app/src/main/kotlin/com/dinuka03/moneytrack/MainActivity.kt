@@ -87,6 +87,15 @@ class MainActivity : FlutterActivity() {
                         reminders.refreshQuick()
                         result.success(null)
                     }
+                    "budgetAlertsEnabled" -> result.success(reminders.budgetAlertsEnabled())
+                    "setBudgetAlerts" -> {
+                        reminders.setBudgetAlerts(call.arguments == true)
+                        result.success(null)
+                    }
+                    "budgetAlerts" -> {
+                        reminders.budgetAlerts(call.arguments as Map<*, *>)
+                        result.success(null)
+                    }
                     "takeRoute" -> result.success(notificationRoute.also { notificationRoute = null })
                     "notifications" -> {
                         if (Build.VERSION.SDK_INT >= 33 && !reminders.canNotify &&
@@ -140,7 +149,9 @@ class MainActivity : FlutterActivity() {
     private fun acceptRoute(intent: Intent?) {
         val route = intent?.getStringExtra("moneytrackRoute") ?: return
         intent.removeExtra("moneytrackRoute")
-        notificationRoute = route.takeIf { it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills", "food-report") }
+        notificationRoute = route.takeIf {
+            it in setOf("income", "expense", "meal:1", "meal:2", "meal:3", "bills", "food-report", "budgets", "planner")
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

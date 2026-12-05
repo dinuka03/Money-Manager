@@ -9,6 +9,14 @@ const _extensionTables = [
   'financial_reversals',
 ];
 
+const _v8Tables = [
+  'entry_reversals',
+  'split_groups',
+  'split_group_entries',
+  'savings_goal_meta',
+  'bill_payment_archive',
+];
+
 String _activeFinance(String kind, String row) =>
     "NOT EXISTS (SELECT 1 FROM financial_reversals x WHERE x.kind = '$kind' AND x.record = $row.id)";
 
@@ -46,12 +54,36 @@ extension FinancialExtensions on Ledger {
       kind TEXT NOT NULL CHECK(kind IN ('refund','principal','interest','settlement')),
       record INTEGER NOT NULL, reversed_at INTEGER NOT NULL, PRIMARY KEY(kind, record))''',
     );
+  }
+
+  Future<void> _createV8Extensions(DatabaseExecutor db) async {
+    await db.execute('''CREATE TABLE entry_reversals (
+      entry INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      reversed_at INTEGER NOT NULL)''');
+    await db.execute('''CREATE TABLE split_groups (
+      id INTEGER PRIMARY KEY, note TEXT NOT NULL, occurred INTEGER NOT NULL)''');
+    await db.execute('''CREATE TABLE split_group_entries (
+      entry INTEGER PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      split_group INTEGER NOT NULL REFERENCES split_groups(id) ON DELETE CASCADE)''');
+    await db.execute(
+      'CREATE INDEX split_group_entries_group ON split_group_entries(split_group)',
+    );
+    await db.execute('''CREATE TABLE savings_goal_meta (
+      goal INTEGER PRIMARY KEY REFERENCES savings_goals(id) ON DELETE CASCADE,
+      target_date TEXT,
+      wallet INTEGER REFERENCES wallets(id) ON DELETE SET NULL)''');
+    await db.execute('''CREATE TABLE bill_payment_archive (
+      entry INTEGER PRIMARY KEY REFERENCES entries(id),
+      bill INTEGER NOT NULL REFERENCES bills(id), due TEXT NOT NULL)''');
+    await db.execute('CREATE INDEX bill_payment_archive_bill ON bill_payment_archive(bill)');
     await db.execute('DROP VIEW money_activity');
     await db.execute(
       '''CREATE VIEW money_activity (kind, wallet, category, amount, occurred, wallet_delta) AS
-      SELECT kind, wallet, category, amount, occurred, CASE WHEN kind = 'income' THEN amount ELSE -amount END FROM entries
+      SELECT kind, wallet, category, amount, occurred, CASE WHEN kind = 'income' THEN amount ELSE -amount END
+        FROM entries e WHERE NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)
       UNION ALL SELECT 'expense', e.wallet, e.category, -r.amount, r.occurred, r.amount
-        FROM refunds r JOIN entries e ON e.id = r.original WHERE ${_activeFinance('refund', 'r')}
+        FROM refunds r JOIN entries e ON e.id = r.original
+        WHERE ${_activeFinance('refund', 'r')} AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)
       UNION ALL SELECT 'debt', wallet, '', principal, occurred,
         CASE WHEN direction = 'borrowed' THEN principal ELSE -principal END FROM debts
       UNION ALL SELECT 'debt', r.wallet, '', r.amount, r.occurred,
@@ -63,7 +95,8 @@ extension FinancialExtensions on Ledger {
         FROM debt_interest_payments r JOIN debts d ON d.id = r.debt WHERE ${_activeFinance('interest', 'r')}
       UNION ALL SELECT 'expense', r.wallet, e.category, -r.amount, r.occurred, r.amount
         FROM shared_expense_receipts r JOIN shared_expense_shares s ON s.id = r.share
-        JOIN entries e ON e.id = s.original WHERE ${_activeFinance('settlement', 'r')}''',
+        JOIN entries e ON e.id = s.original
+        WHERE ${_activeFinance('settlement', 'r')} AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)''',
     );
   }
 
@@ -204,6 +237,173 @@ extension FinancialExtensions on Ledger {
     });
   }
 
+  Future<List<LedgerRow>> billPaymentHistory(int billId) async =>
+      (await _database).rawQuery(
+        '''SELECT p.bill, p.due, p.entry, e.amount, e.occurred, x.reversed_at
+        FROM bill_payments p
+        JOIN entries e ON e.id = p.entry
+        LEFT JOIN entry_reversals x ON x.entry = p.entry
+        WHERE p.bill = ?
+        UNION ALL SELECT p.bill, p.due, p.entry, e.amount, e.occurred, x.reversed_at
+        FROM bill_payment_archive p JOIN entries e ON e.id = p.entry
+        JOIN entry_reversals x ON x.entry = p.entry WHERE p.bill = ?
+        ORDER BY due DESC, entry DESC''',
+        [billId, billId],
+      );
+
+  Future<void> reverseBillPayment(int entryId) async {
+    await (await _database).transaction((tx) async {
+      final reversals = await tx.query('entry_reversals', where: 'entry = ?', whereArgs: [entryId]);
+      if (reversals.isNotEmpty) return;
+      final rows = await tx.rawQuery(
+        '''SELECT p.bill, p.due, b.first_due, b.frequency, b.ordinal, b.active
+        FROM bill_payments p JOIN bills b ON b.id = p.bill WHERE p.entry = ?''',
+        [entryId],
+      );
+      final payment = rows.singleOrNull;
+      if (payment == null) throw StateError('Bill payment missing');
+      await _assertEntryReversible(tx, entryId);
+      await tx.insert('entry_reversals', {
+        'entry': entryId,
+        'reversed_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      final frequency = payment['frequency'] as String;
+      final ordinal = payment['ordinal'] as int;
+      if (frequency == 'once' && payment['active'] == 0) {
+        await tx.update(
+          'bills',
+          {'active': 1},
+          where: 'id = ?',
+          whereArgs: [payment['bill']],
+        );
+      } else if (frequency != 'once' && ordinal > 0) {
+        final prevOrdinal = ordinal - 1;
+        final prevDue = financialDay(
+          recurringDate(
+            DateTime.parse(payment['first_due'] as String),
+            RepeatInterval.values.byName(frequency),
+            prevOrdinal,
+          ),
+        );
+        if (prevDue == payment['due'] && payment['active'] == 1) {
+          await tx.update(
+            'bills',
+            {'ordinal': prevOrdinal, 'next_due': prevDue, 'active': 1},
+            where: 'id = ?',
+            whereArgs: [payment['bill']],
+          );
+        } else {
+          throw StateError('Only the latest payment of an active schedule can be reversed');
+        }
+      } else {
+        throw StateError('Payment schedule cannot be reopened');
+      }
+    });
+  }
+
+  Future<void> reverseSplitEntry(int entryId) async {
+    await (await _database).transaction((tx) async {
+      final rows = await tx.rawQuery(
+        '''SELECT e.kind, e.note, g.split_group
+        FROM entries e LEFT JOIN split_group_entries g ON g.entry = e.id
+        WHERE e.id = ? AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.entry = e.id)
+          AND NOT EXISTS (SELECT 1 FROM bill_payment_archive a WHERE a.entry = e.id)''',
+        [entryId],
+      );
+      final row = rows.singleOrNull;
+      if (row == null || row['kind'] != 'expense') {
+        throw StateError('Split entry missing');
+      }
+      final note = row['note'] as String;
+      final isSplit =
+          row['split_group'] != null ||
+          note == 'Split expense' ||
+          note.startsWith('Split expense: ');
+      if (!isSplit) throw StateError('Not a split expense');
+      await _assertEntryReversible(tx, entryId);
+      await tx.insert('entry_reversals', {
+        'entry': entryId,
+        'reversed_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    });
+  }
+
+  Future<void> reverseSplitGroup(int groupId) async {
+    await (await _database).transaction((tx) async {
+      final rows = await tx.query(
+        'split_group_entries',
+        columns: ['entry'],
+        where: 'split_group = ?',
+        whereArgs: [groupId],
+      );
+      if (rows.isEmpty) throw StateError('Split group missing');
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final row in rows) {
+        final entryId = row['entry'] as int;
+        await _assertEntryReversible(tx, entryId);
+        await tx.insert('entry_reversals', {
+          'entry': entryId,
+          'reversed_at': now,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+  }
+
+  Future<
+    ({
+      int? reversedAt,
+      bool isBillPayment,
+      int? splitGroupId,
+      bool isSplitExpense,
+    })
+  >
+  entryReversalInfo(int entryId) async {
+    final rows = await (await _database).rawQuery(
+      '''SELECT x.reversed_at, e.kind, e.note,
+      (EXISTS (SELECT 1 FROM bill_payments p WHERE p.entry = e.id)
+        OR EXISTS (SELECT 1 FROM bill_payment_archive a WHERE a.entry = e.id)) AS is_bill,
+      g.split_group
+      FROM entries e
+      LEFT JOIN entry_reversals x ON x.entry = e.id
+      LEFT JOIN split_group_entries g ON g.entry = e.id
+      WHERE e.id = ?''',
+      [entryId],
+    );
+    final row = rows.singleOrNull;
+    if (row == null) {
+      return (
+        reversedAt: null,
+        isBillPayment: false,
+        splitGroupId: null,
+        isSplitExpense: false,
+      );
+    }
+    final note = row['note'] as String;
+    final splitGroupId = row['split_group'] as int?;
+    final isSplit =
+        row['kind'] == 'expense' &&
+        (splitGroupId != null ||
+            note == 'Split expense' ||
+            note.startsWith('Split expense: '));
+    return (
+      reversedAt: row['reversed_at'] as int?,
+      isBillPayment: row['is_bill'] == 1,
+      splitGroupId: splitGroupId,
+      isSplitExpense: isSplit,
+    );
+  }
+
+  Future<void> _assertEntryReversible(Transaction tx, int entryId) async {
+    final links = await tx.rawQuery(
+      '''SELECT 1 FROM refunds WHERE original = ? AND ${_activeFinance('refund', 'refunds')}
+      UNION ALL SELECT 1 FROM shared_expense_shares WHERE original = ? LIMIT 1''',
+      [entryId, entryId],
+    );
+    if (links.isNotEmpty) {
+      throw StateError('Reverse linked refunds or shared splits first');
+    }
+  }
+
   Future<List<LedgerRow>> expenseShares(int expense) async =>
       (await _database).rawQuery(
         '''SELECT s.*,
@@ -229,7 +429,8 @@ extension FinancialExtensions on Ledger {
       COALESCE((SELECT SUM(s.amount) FROM shared_expense_shares s WHERE s.original = e.id), 0) -
       COALESCE((SELECT SUM(r.amount) FROM refunds r WHERE r.original = e.id
         AND ${_activeFinance('refund', 'r')}), 0) AS available
-      FROM entries e WHERE e.id = ? AND e.kind = 'expense' ''',
+      FROM entries e WHERE e.id = ? AND e.kind = 'expense'
+        AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)''',
         [expense],
       );
       final available = rows.singleOrNull?['available'] as int?;

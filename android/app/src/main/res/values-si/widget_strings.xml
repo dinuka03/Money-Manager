@@ -3,4 +3,8 @@
     <string name="moneytrack_widget_income">ආදායම</string>
     <string name="moneytrack_widget_expense">වියදම</string>
     <string name="moneytrack_widget_food">ආහාර</string>
+    <string name="moneytrack_widget_planner">සැලසුම</string>
+    <string name="moneytrack_budget_alert">අයවැය ඇඟවීම</string>
+    <string name="moneytrack_budget_near">අයවැයක් එහි සීමාවෙන් 80%කට ළඟා වී ඇත.</string>
+    <string name="moneytrack_budget_reached">වියදම් සීමාවකට ළඟා වී ඇත.</string>
 </resources>

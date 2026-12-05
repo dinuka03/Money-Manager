@@ -14,10 +14,12 @@ import 'features/reminders/meal_report.dart';
 import 'features/reminders/reminders_page.dart';
 import 'features/savings/savings_page.dart';
 import 'features/organization/organization_page.dart';
+import 'features/organization/planner_page.dart';
 import 'features/organization/spending_report.dart';
 import 'features/updates/update_page.dart';
 import 'features/dashboard/dashboard_panels.dart';
 import 'features/finance/finance_page.dart';
+import 'features/l10n/app_l10n.dart';
 import 'features/security/backup_page.dart';
 import 'features/security/security_page.dart';
 
@@ -38,8 +40,15 @@ class _MoneyTrackState extends State<MoneyTrack> {
   final protection = GlobalKey<ProtectionGateState>();
   late int mode = widget.prefs.getInt('mode') ?? 0;
   late int accent = widget.prefs.getInt('accent') ?? 0;
+  late int lang = widget.prefs.getInt('lang') ?? 0;
   late bool reduced = widget.prefs.getBool('reduced') ?? false;
   late bool hidden = widget.prefs.getBool('hidden') ?? false;
+
+  bool get isSinhala => switch (lang) {
+    1 => false,
+    2 => true,
+    _ => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'si',
+  };
 
   ThemeData theme(bool dark) {
     final surface = dark ? Colors.black : Colors.white;
@@ -86,106 +95,124 @@ class _MoneyTrackState extends State<MoneyTrack> {
     showModalBottomSheet<void>(
       context: context,
       builder: (_) => StatefulBuilder(
-        builder: (context, refresh) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text('Settings', style: Theme.of(context).textTheme.titleLarge),
-              DropdownButtonFormField<int>(
-                initialValue: mode,
-                decoration: const InputDecoration(labelText: 'Theme'),
-                items: options(['System', 'Light', 'Dark']),
-                onChanged: (value) {
-                  setState(() => mode = value!);
-                  widget.prefs.setInt('mode', mode);
-                  refresh(() {});
-                },
-              ),
-              DropdownButtonFormField<int>(
-                initialValue: accent,
-                decoration: const InputDecoration(labelText: 'Accent'),
-                items: options(['Green', 'Blue', 'Gold']),
-                onChanged: (value) {
-                  setState(() => accent = value!);
-                  widget.prefs.setInt('accent', accent);
-                  refresh(() {});
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Reduce motion'),
-                value: reduced,
-                onChanged: (value) {
-                  setState(() => reduced = value);
-                  widget.prefs.setBool('reduced', reduced);
-                  refresh(() {});
-                },
-              ),
-              if (Platform.isAndroid) ...[
-                ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: const Text('Security'),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SecurityPage(
-                        refreshGate: () async {
-                          await protection.currentState?.refresh();
-                        },
-                      ),
-                    ),
-                  ),
+        builder: (context, refresh) {
+          final s = AppL10n.of(context);
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(s.settings, style: Theme.of(context).textTheme.titleLarge),
+                DropdownButtonFormField<int>(
+                  initialValue: lang,
+                  decoration: InputDecoration(labelText: s.language),
+                  items: options([s.system, s.english, s.sinhala]),
+                  onChanged: (value) {
+                    setState(() => lang = value!);
+                    widget.prefs.setInt('lang', lang);
+                    refresh(() {});
+                  },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.backup_outlined),
-                  title: const Text('Encrypted backup'),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => BackupPage(
-                        prefs: widget.prefs,
-                        onRestored: () => setState(() {
-                          mode = widget.prefs.getInt('mode') ?? 0;
-                          accent = widget.prefs.getInt('accent') ?? 0;
-                          reduced = widget.prefs.getBool('reduced') ?? false;
-                          hidden = widget.prefs.getBool('hidden') ?? false;
-                        }),
+                DropdownButtonFormField<int>(
+                  initialValue: mode,
+                  decoration: InputDecoration(labelText: s.theme),
+                  items: options([s.system, s.light, s.dark]),
+                  onChanged: (value) {
+                    setState(() => mode = value!);
+                    widget.prefs.setInt('mode', mode);
+                    refresh(() {});
+                  },
+                ),
+                DropdownButtonFormField<int>(
+                  initialValue: accent,
+                  decoration: InputDecoration(labelText: s.accent),
+                  items: options([s.green, s.blue, s.gold]),
+                  onChanged: (value) {
+                    setState(() => accent = value!);
+                    widget.prefs.setInt('accent', accent);
+                    refresh(() {});
+                  },
+                ),
+                SwitchListTile(
+                  title: Text(s.reduceMotion),
+                  value: reduced,
+                  onChanged: (value) {
+                    setState(() => reduced = value);
+                    widget.prefs.setBool('reduced', reduced);
+                    refresh(() {});
+                  },
+                ),
+                if (Platform.isAndroid) ...[
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(s.security),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SecurityPage(
+                          refreshGate: () async {
+                            await protection.currentState?.refresh();
+                          },
+                        ),
                       ),
                     ),
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.backup_outlined),
+                    title: Text(s.encryptedBackup),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BackupPage(
+                          prefs: widget.prefs,
+                          onRestored: () => setState(() {
+                            mode = widget.prefs.getInt('mode') ?? 0;
+                            accent = widget.prefs.getInt('accent') ?? 0;
+                            lang = widget.prefs.getInt('lang') ?? 0;
+                            reduced = widget.prefs.getBool('reduced') ?? false;
+                            hidden = widget.prefs.getBool('hidden') ?? false;
+                          }),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                ListTile(
+                  title: const Text('MoneyTrack 1.0.0'),
+                  subtitle: Text(s.tagline),
                 ),
               ],
-              const ListTile(
-                title: Text('MoneyTrack 1.0.0'),
-                subtitle: Text('Manage Money. Live Better.'),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'MoneyTrack',
-    debugShowCheckedModeBanner: false,
-    theme: theme(false),
-    darkTheme: theme(true),
-    themeMode: ThemeMode.values[mode],
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        disableAnimations: reduced || MediaQuery.disableAnimationsOf(context),
+  Widget build(BuildContext context) => AppL10n(
+    si: isSinhala,
+    child: MaterialApp(
+      title: 'MoneyTrack',
+      debugShowCheckedModeBanner: false,
+      theme: theme(false),
+      darkTheme: theme(true),
+      themeMode: ThemeMode.values[mode],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations:
+              reduced || MediaQuery.disableAnimationsOf(context),
+        ),
+        child: Platform.isAndroid
+            ? ProtectionGate(key: protection, child: child!)
+            : child!,
       ),
-      child: Platform.isAndroid
-          ? ProtectionGate(key: protection, child: child!)
-          : child!,
-    ),
-    home: Dashboard(
-      hidden: hidden,
-      settings: settings,
-      toggle: () {
-        setState(() => hidden = !hidden);
-        widget.prefs.setBool('hidden', hidden);
-      },
+      home: Dashboard(
+        hidden: hidden,
+        settings: settings,
+        toggle: () {
+          setState(() => hidden = !hidden);
+          widget.prefs.setBool('hidden', hidden);
+        },
+      ),
     ),
   );
 }
@@ -250,6 +277,12 @@ class _DashboardState extends ConsumerState<Dashboard>
     try {
       final route = await reminderChannel.invokeMethod<String>('takeRoute');
       if (route == null || !mounted) return;
+      if (route == 'planner' || route == 'budgets') {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => route == 'planner' ? const PlannerPage() : const BudgetsPage()),
+        );
+        return;
+      }
       final data = await ref.read(snapshotProvider.future);
       if (!mounted) return;
       if (route == 'food-report') {
@@ -378,7 +411,39 @@ class _DashboardState extends ConsumerState<Dashboard>
         });
         return;
       }
-      await save(
+      if (row == null) {
+        final duplicate = await ref.read(ledgerProvider).hasDuplicateEntry(
+          kind: draft.kind,
+          wallet: draft.wallet,
+          amount: draft.amount,
+          category: draft.category,
+          date: draft.date,
+          target: draft.target,
+        );
+        if (!mounted) return;
+        if (duplicate) {
+          final s = AppL10n.of(context);
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(s.duplicateTitle),
+              content: Text(s.duplicateBody),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(s.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(s.saveAnyway),
+                ),
+              ],
+            ),
+          );
+          if (proceed != true || !mounted) return;
+        }
+      }
+      final ok = await save(
         (store) => store.saveEntry(
           id: row?['id'] as int?,
           kind: draft.kind,
@@ -390,6 +455,28 @@ class _DashboardState extends ConsumerState<Dashboard>
           date: draft.date,
         ),
       );
+      if (ok && draft.kind == EntryKind.expense && mounted) {
+        final limits = await ref.read(ledgerProvider).budgets(DateTime.now());
+        if (!mounted) return;
+        final hit = limits.where(
+          (b) =>
+              (b.category.isEmpty ||
+                  draft.category == b.category ||
+                  draft.category.startsWith('${b.category} / ')) &&
+              (b.reached || b.nearLimit),
+        );
+        if (hit.isNotEmpty) {
+          final s = AppL10n.of(context);
+          final first = hit.first;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                first.reached ? s.budgetReached : s.budgetNear,
+              ),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -431,6 +518,7 @@ class _DashboardState extends ConsumerState<Dashboard>
 
   @override
   Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
     final snapshot = ref.watch(snapshotProvider);
     final upcoming = nextMealReminder(
       ref.watch(remindersProvider).valueOrNull,
@@ -443,14 +531,14 @@ class _DashboardState extends ConsumerState<Dashboard>
             : null,
         title: tab == 0
             ? Semantics(
-                label: 'MoneyTrack, personal finance',
+                label: 'MoneyTrack, ${s.personalFinance.toLowerCase()}',
                 excludeSemantics: true,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PERSONAL FINANCE',
+                      s.personalFinance,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                     Text.rich(
@@ -476,11 +564,11 @@ class _DashboardState extends ConsumerState<Dashboard>
                   ],
                 ),
               )
-            : Text(['Home', 'Wallets', 'Add', 'Reports', 'More'][tab]),
+            : Text([s.home, s.wallets, s.add, s.reports, s.more][tab]),
         actions: [
           if (Theme.of(context).platform == TargetPlatform.android)
             IconButton(
-              tooltip: 'Reminders',
+              tooltip: s.reminders,
               icon: const Icon(
                 Icons.notifications_outlined,
                 color: Color(0xffeab308),
@@ -488,7 +576,7 @@ class _DashboardState extends ConsumerState<Dashboard>
               onPressed: openReminders,
             ),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: s.settings,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => widget.settings(context),
           ),
@@ -505,25 +593,31 @@ class _DashboardState extends ConsumerState<Dashboard>
             setState(() => tab = value);
           }
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: 'Wallets',
+            icon: const Icon(Icons.home_outlined),
+            label: s.home,
           ),
           NavigationDestination(
-            icon: CircleAvatar(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: s.wallets,
+          ),
+          NavigationDestination(
+            icon: const CircleAvatar(
               radius: 18,
               backgroundColor: Color(0xff047857),
               child: Icon(Icons.add, color: Colors.white),
             ),
-            label: 'Add',
+            label: s.add,
           ),
           NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            label: 'Reports',
+            icon: const Icon(Icons.bar_chart_outlined),
+            label: s.reports,
           ),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+          NavigationDestination(
+            icon: const Icon(Icons.more_horiz),
+            label: s.more,
+          ),
         ],
       ),
       body: snapshot.when(
@@ -569,7 +663,9 @@ class _DashboardState extends ConsumerState<Dashboard>
                 Card(
                   child: ListTile(
                     title: Text(row['name'] as String),
-                    subtitle: Text(row['type'] as String),
+                    subtitle: Text(widget.hidden || (row['reserved'] as int? ?? 0) == 0
+                      ? row['type'] as String
+                      : s.t("${row['type']} · ${lkr(row['reserved'] as int)} reserved", "${row['type']} · ${lkr(row['reserved'] as int)} වෙන් කර ඇත")),
                     onTap: () => wallet(row),
                     trailing: Text(
                       widget.hidden ? '••••' : lkr(row['balance'] as int),
@@ -604,9 +700,9 @@ class _DashboardState extends ConsumerState<Dashboard>
             ],
             4 => <Widget>[
               for (final (section, label) in [
-                (FinanceSection.debts, 'Debts'),
-                (FinanceSection.bills, 'Bills and subscriptions'),
-                (FinanceSection.split, 'Split expense'),
+                (FinanceSection.debts, s.debts),
+                (FinanceSection.bills, s.bills),
+                (FinanceSection.split, s.splitExpense),
               ])
                 Card(
                   child: ListTile(
@@ -624,17 +720,17 @@ class _DashboardState extends ConsumerState<Dashboard>
               if (Platform.isAndroid)
                 Card(
                   child: ListTile(
-                    title: const Text('Software update'),
+                    title: Text(s.checkForUpdates),
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(builder: (_) => const UpdatePage()),
                     ),
                   ),
                 ),
               for (final (section, label) in [
-                (OrganizationSection.categories, 'Categories'),
-                (OrganizationSection.recurring, 'Recurring transactions'),
-                (OrganizationSection.shopping, 'Shopping list'),
-                (OrganizationSection.wishlist, 'Wishlist'),
+                (OrganizationSection.categories, s.categories),
+                (OrganizationSection.recurring, s.recurring),
+                (OrganizationSection.shopping, s.shoppingList),
+                (OrganizationSection.wishlist, s.wishList),
               ])
                 Card(
                   child: ListTile(
@@ -649,7 +745,15 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
               Card(
                 child: ListTile(
-                  title: const Text('Budgets'),
+                  title: Text(s.t('Daily planner', 'දෛනික සැලසුම')),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const PlannerPage()),
+                  ),
+                ),
+              ),
+              Card(
+                child: ListTile(
+                  title: Text(s.budgets),
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(builder: (_) => const BudgetsPage()),
                   ),
@@ -657,13 +761,13 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
               Card(
                 child: ListTile(
-                  title: const Text('Transaction history'),
+                  title: Text(s.history),
                   onTap: () => openHistory(data.wallets),
                 ),
               ),
               Card(
                 child: ListTile(
-                  title: const Text('Settings'),
+                  title: Text(s.settings),
                   onTap: () => widget.settings(context),
                 ),
               ),
@@ -679,25 +783,25 @@ class _DashboardState extends ConsumerState<Dashboard>
               QuickActions(
                 actions: [
                   (
-                    label: 'Income',
+                    label: s.income,
                     icon: Icons.add_rounded,
                     color: const Color(0xff059669),
                     onTap: () => entry(data.wallets, kind: EntryKind.income),
                   ),
                   (
-                    label: 'Expense',
+                    label: s.expense,
                     icon: Icons.remove_rounded,
                     color: Theme.of(context).colorScheme.error,
                     onTap: () => entry(data.wallets, kind: EntryKind.expense),
                   ),
                   (
-                    label: 'Transfer',
+                    label: s.transfer,
                     icon: Icons.swap_horiz_rounded,
                     color: const Color(0xff2563eb),
                     onTap: () => entry(data.wallets, kind: EntryKind.transfer),
                   ),
                   (
-                    label: 'Savings',
+                    label: s.savings,
                     icon: Icons.savings_outlined,
                     color: const Color(0xffeab308),
                     onTap: () => Navigator.of(context).push<void>(
@@ -718,12 +822,12 @@ class _DashboardState extends ConsumerState<Dashboard>
                       color: Color(0xffeab308),
                     ),
                     title: Text(
-                      upcoming == null ? 'Meal reminders' : 'Next meal',
+                      upcoming == null ? s.reminders : s.nextMeal,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
                       upcoming == null
-                          ? 'Manage your meal schedule'
+                          ? s.t('Manage your meal schedule', 'ආහාර කාලසටහන කළමනාකරණය කරන්න')
                           : '${upcoming.title} at ${TimeOfDay.fromDateTime(upcoming.when).format(context)}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -731,7 +835,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                   ),
                 ),
               Text(
-                'Expenses (last 7 days)',
+                s.t('Expenses (last 7 days)', 'වියදම් (පසුගිය දින 7)'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               chart,
@@ -739,22 +843,22 @@ class _DashboardState extends ConsumerState<Dashboard>
                 children: [
                   Expanded(
                     child: Text(
-                      'Recent transactions',
+                      s.recentTransactions,
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
                   TextButton(
                     onPressed: () => openHistory(data.wallets),
-                    child: const Text('See all'),
+                    child: Text(s.t('See all', 'සියල්ල බලන්න')),
                   ),
                 ],
               ),
               if (data.entries.isEmpty)
-                const Text('Your transactions will appear here.'),
+                Text(s.t('Your transactions will appear here.', 'ඔබගේ ගනුදෙනු මෙහි දිස්වනු ඇත.')),
               for (final row in data.entries)
                 Card(
                   child: ListTile(
-                    title: Text(row['category'] as String),
+                    title: Text(s.category(row['category'] as String)),
                     subtitle: Text(lkr(row['amount'] as int)),
                     onTap: () => entry(
                       data.wallets,
@@ -762,7 +866,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                       row: row,
                     ),
                     trailing: IconButton(
-                      tooltip: 'Delete transaction',
+                      tooltip: s.delete,
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => delete(row),
                     ),

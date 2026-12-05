@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_l10n.dart';
 import '../ledger/ledger.dart';
 import '../reminders/reminder_bridge.dart';
 import 'security_page.dart';
@@ -34,6 +35,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final saved = await Future.wait([
       widget.prefs.setInt('mode', values['mode'] as int),
       widget.prefs.setInt('accent', values['accent'] as int),
+      widget.prefs.setInt('lang', (values['lang'] as int?) ?? 0),
       widget.prefs.setBool('reduced', values['reduced'] as bool),
       widget.prefs.setBool('hidden', values['hidden'] as bool),
     ]);
@@ -78,11 +80,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         final settings = {
           'mode': widget.prefs.getInt('mode') ?? 0,
           'accent': widget.prefs.getInt('accent') ?? 0,
+          'lang': widget.prefs.getInt('lang') ?? 0,
           'reduced': widget.prefs.getBool('reduced') ?? false,
           'hidden': widget.prefs.getBool('hidden') ?? false,
         };
         final doc = jsonEncode({
-          'format': 2,
+          'format': 3,
           'settings': settings,
           'reminders': await protectedFiles.invokeMethod<String>('reminders'),
           'ledger': await ledger.backupRows(),
@@ -101,7 +104,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       });
       if (doc == null || !mounted) return;
       final data = jsonDecode(doc) as Map<String, Object?>;
-      if ((data['format'] != 1 && data['format'] != 2) ||
+      if ((data['format'] != 1 && data['format'] != 2 && data['format'] != 3) ||
           data['reminders'] is! String ||
           data['ledger'] is! Map<String, Object?>) {
         throw const FormatException('Unsupported backup');
@@ -194,10 +197,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 }
 
 Map<String, Object?> validateBackupSettings(Object? values) {
-  if (values is! Map<String, Object?> || values.length != 4) {
+  if (values is! Map<String, Object?> ||
+      (values.length != 4 &&
+          (values.length != 5 || !values.containsKey('lang')))) {
     throw const FormatException('Invalid settings');
   }
-  for (final key in ['mode', 'accent']) {
+  for (final key in ['mode', 'accent', if (values.containsKey('lang')) 'lang']) {
     final value = values[key];
     if (value is! int || value < 0 || value > 2) {
       throw const FormatException('Invalid setting');

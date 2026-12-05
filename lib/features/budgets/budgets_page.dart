@@ -1,13 +1,22 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
+import '../l10n/app_l10n.dart';
 import '../reminders/reminder_bridge.dart';
 import 'budget.dart';
 
 final _usageProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(ledgerProvider).budgets(DateTime.now()),
+);
+final _summaryProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(ledgerProvider).monthlyBudgetSummary(DateTime.now()),
+);
+final _alertsProvider = FutureProvider.autoDispose(
+  (ref) => reminderChannel.invokeMethod<bool>('budgetAlertsEnabled'),
 );
 
 class BudgetsPage extends ConsumerWidget {
@@ -19,8 +28,10 @@ class BudgetsPage extends ConsumerWidget {
     Future<void> Function(Ledger) modify,
   ) async {
     try {
-      await modify(ref.read(ledgerProvider));
+      final ledger = ref.read(ledgerProvider);
+      await modify(ledger);
       if (context.mounted) ref.invalidate(_usageProvider);
+      await syncBudgetAlerts(ledger, DateTime.now());
       await refreshQuickNotification();
     } catch (_) {
       if (context.mounted) {
@@ -77,14 +88,17 @@ class BudgetsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppL10n.of(context);
     final usage = ref.watch(_usageProvider);
+    final summary = ref.watch(_summaryProvider).valueOrNull;
+    final alerts = Platform.isAndroid ? ref.watch(_alertsProvider).valueOrNull : null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Budgets'),
+        title: Text(s.budgets),
         actions: [
           IconButton(
             onPressed: () => _edit(context, ref),
-            tooltip: 'Set spending limit',
+            tooltip: s.setSpendingLimit,
             icon: const Icon(Icons.add),
           ),
         ],
@@ -97,15 +111,37 @@ class BudgetsPage extends ConsumerWidget {
             child: const Text('Could not load budgets. Retry'),
           ),
         ),
-        data: (items) => items.isEmpty
-            ? const Center(
-                child: Text('Set a daily, weekly or monthly spending limit.'),
-              )
-            : ListView.builder(
+        data: (items) => ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: items.length,
+                itemCount: items.length + 1,
                 itemBuilder: (context, index) {
-                  final item = items[index];
+                  if (index == 0) {
+                    return Column(children: [
+                      if (summary != null) Card(child: ListTile(
+                        title: Text(s.monthlyComparison),
+                        subtitle: Text('${s.thisMonth} ${lkr(summary.currentSpent)}\n'
+                          '${s.lastMonth} ${lkr(summary.previousSpent)}\n'
+                          '${s.noSpendDays} ${summary.noSpendDays}/${summary.elapsedDays}'),
+                      )),
+                      if (alerts != null) SwitchListTile(
+                        title: Text(s.budgetNotifications),
+                        subtitle: Text(s.t('Alerts use Android notification permission. Amounts stay private.', 'ඇඟවීම් සඳහා Android දැනුම්දීම් අවසරය අවශ්‍යය. මුදල් අගයන් පෙන්වන්නේ නැත.')),
+                        value: alerts,
+                        onChanged: (enabled) async {
+                          final ledger = ref.read(ledgerProvider);
+                          try {
+                            await reminderChannel.invokeMethod<void>('setBudgetAlerts', enabled);
+                            await syncBudgetAlerts(ledger, DateTime.now());
+                            if (context.mounted) ref.invalidate(_alertsProvider);
+                          } catch (_) {
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.couldNotSave)));
+                          }
+                        },
+                      ),
+                      if (items.isEmpty) Text(s.t('Set a daily, weekly or monthly spending limit.', 'දෛනික, සතිපතා හෝ මාසික වියදම් සීමාවක් සකසන්න.')),
+                    ]);
+                  }
+                  final item = items[index - 1];
                   final remaining = item.remaining;
                   return Card(
                     child: Padding(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
+import '../l10n/app_l10n.dart';
 
 final _goals = FutureProvider.autoDispose(
   (ref) => ref.watch(ledgerProvider).savingsGoals(),
@@ -10,6 +11,62 @@ final _goals = FutureProvider.autoDispose(
 
 class SavingsPage extends ConsumerWidget {
   const SavingsPage({super.key});
+
+  Future<void> _plan(BuildContext context, WidgetRef ref, LedgerRow goal) async {
+    final ledger = ref.read(ledgerProvider);
+    final wallets = (await ledger.snapshot()).wallets;
+    if (!context.mounted) return;
+    final s = AppL10n.of(context);
+    var date = DateTime.tryParse(goal['target_date'] as String? ?? '');
+    var wallet = goal['wallet'] as int?;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(goal['title'] as String),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: wallet,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: s.t('Reserve in wallet', 'පසුම්බියේ වෙන් කරන්න')),
+                items: [
+                  DropdownMenuItem(child: Text(s.t('No linked wallet', 'සම්බන්ධ පසුම්බියක් නැත'))),
+                  for (final row in wallets)
+                    DropdownMenuItem(value: row['id'] as int, child: Text(row['name'] as String)),
+                ],
+                onChanged: (value) => wallet = value,
+              ),
+              TextButton(
+                onPressed: () async {
+                  final selected = await showDatePicker(
+                    context: context, initialDate: date ?? DateTime.now(),
+                    firstDate: DateTime(1900), lastDate: DateTime(2100, 12, 31),
+                  );
+                  if (context.mounted && selected != null) update(() => date = selected);
+                },
+                child: Text(date == null ? s.t('Set target date', 'ඉලක්ක දිනය සකසන්න') : financialDay(date!)),
+              ),
+              if (date != null) TextButton(onPressed: () => update(() => date = null), child: Text(s.t('Clear date', 'දිනය ඉවත් කරන්න'))),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(s.save)),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true || !context.mounted) return;
+    try {
+      await ledger.updateSavingsGoalMeta(goal['id'] as int, targetDate: date == null ? null : financialDay(date!), wallet: wallet);
+      if (context.mounted) ref.invalidate(_goals);
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.couldNotSave)));
+    }
+  }
 
   Future<void> _report(
     BuildContext context,
@@ -111,8 +168,10 @@ class SavingsPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Savings')),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppL10n.of(context);
+    return Scaffold(
+    appBar: AppBar(title: Text(s.savings)),
     body: ref
         .watch(_goals)
         .when(
@@ -138,7 +197,7 @@ class SavingsPage extends ConsumerWidget {
                     FilledButton.icon(
                       onPressed: () => edit(context, ref),
                       icon: const Icon(Icons.add),
-                      label: const Text('New goal'),
+                      label: Text(s.newGoal),
                     ),
                     TextButton(
                       onPressed: () => _report(context, ref),
@@ -161,6 +220,10 @@ class SavingsPage extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text('${lkr(saved)} of ${lkr(target)}'),
+                      if (row['target_date'] != null)
+                        Text(s.t("Target date ${row['target_date']}", "ඉලක්ක දිනය ${row['target_date']}")),
+                      if (row['wallet_name'] != null)
+                        Text(s.t("${lkr(saved)} reserved in ${row['wallet_name']}", "${row['wallet_name']} හි ${lkr(saved)} වෙන් කර ඇත")),
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
                         value: (saved / target).clamp(0.0, 1.0).toDouble(),
@@ -171,7 +234,7 @@ class SavingsPage extends ConsumerWidget {
                         children: [
                           TextButton(
                             onPressed: () => edit(context, ref, row: row),
-                            child: const Text('Contribute'),
+                            child: Text(s.contribute),
                           ),
                           TextButton(
                             onPressed: saved == 0
@@ -182,12 +245,13 @@ class SavingsPage extends ConsumerWidget {
                                     row: row,
                                     withdraw: true,
                                   ),
-                            child: const Text('Withdraw'),
+                            child: Text(s.withdraw),
                           ),
                           TextButton(
                             onPressed: () => _report(context, ref, goal: row),
                             child: const Text('Recent movements'),
                           ),
+                          TextButton(onPressed: () => _plan(context, ref, row), child: Text(s.t('Goal plan', 'ඉලක්ක සැලැස්ම'))),
                         ],
                       ),
                     ],
@@ -197,7 +261,8 @@ class SavingsPage extends ConsumerWidget {
             },
           ),
         ),
-  );
+    );
+  }
 }
 
 class _SavingsForm extends StatefulWidget {

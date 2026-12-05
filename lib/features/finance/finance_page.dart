@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/app_l10n.dart';
 import '../ledger/ledger.dart';
 import '../ledger/money.dart';
 import '../reminders/reminder_bridge.dart';
@@ -211,13 +212,65 @@ class FinancePage extends ConsumerWidget {
     );
   }
 
+  Future<void> _billPayments(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerRow row,
+  ) async {
+    final s = AppL10n.of(context);
+    final history = await ref
+        .read(ledgerProvider)
+        .billPaymentHistory(row['id'] as int);
+    if (!context.mounted) return;
+    final selected = await showDialog<LedgerRow>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${row['title']} · ${s.paymentHistory}'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (history.isEmpty) Text(s.noPaymentsRecorded),
+            for (final item in history)
+              ListTile(
+                title: Text(lkr(item['amount'] as int)),
+                subtitle: Text(
+                  '${item['due']} · ${_recordDay(item)}${item['reversed_at'] == null ? '' : ' · ${s.reversed}'}',
+                ),
+                trailing: item['reversed_at'] != null
+                    ? null
+                    : TextButton(
+                        onPressed: () => Navigator.pop(context, item),
+                        child: Text(s.reverse),
+                      ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.close),
+          ),
+        ],
+      ),
+    );
+    if (selected == null || !context.mounted) return;
+    if (!await _confirmReversal(context) || !context.mounted) return;
+    await _mutate(
+      context,
+      ref,
+      (store) => store.reverseBillPayment(selected['entry'] as int),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppL10n.of(context);
     final today = financialDay(DateTime.now());
     final title = switch (section) {
-      FinanceSection.debts => 'Debts',
-      FinanceSection.bills => 'Bills and subscriptions',
-      FinanceSection.split => 'Split expense',
+      FinanceSection.debts => s.debts,
+      FinanceSection.bills => s.bills,
+      FinanceSection.split => s.splitExpense,
     };
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -273,9 +326,10 @@ class FinancePage extends ConsumerWidget {
                       child: ListTile(
                         title: Text(row['title'] as String),
                         subtitle: Text(
-                          '${row['subscription'] == 1 ? 'Subscription' : 'Bill'} · ${row['frequency']}\n${lkr(row['amount'] as int)} · ${row['active'] == 1 ? 'Due ${row['next_due']}' : 'Closed'}',
+                          '${row['subscription'] == 1 ? 'Subscription' : 'Bill'} · ${s.periodLabel(row['frequency'] as String)}\n${lkr(row['amount'] as int)} · ${row['active'] == 1 ? 'Due ${row['next_due']}' : 'Closed'}',
                         ),
                         isThreeLine: true,
+                        onTap: () => _billPayments(context, ref, row),
                         trailing: row['active'] != 1
                             ? null
                             : PopupMenuButton<bool>(
@@ -579,31 +633,36 @@ Widget _amountField(
 String _recordDay(LedgerRow row) =>
     financialDay(DateTime.fromMillisecondsSinceEpoch(row['occurred'] as int));
 
-Future<bool> _confirmReversal(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reverse this record?'),
-        content: const Text(
-          'This corrects its effect on the balance and reports. The original record stays in history.',
+Future<bool> _confirmReversal(BuildContext context) async {
+  final s = AppL10n.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.confirmReversalTitle),
+          content: Text(s.confirmReversalBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.reverse),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reverse'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+      ) ??
+      false;
+}
 
 final _refunds = FutureProvider.autoDispose.family<List<LedgerRow>, int>(
   (ref, id) => ref.watch(ledgerProvider).refundHistory(id),
 );
+
+final _entryMeta = FutureProvider.autoDispose.family<
+  ({int? reversedAt, bool isBillPayment, int? splitGroupId, bool isSplitExpense}),
+  int
+>((ref, id) => ref.watch(ledgerProvider).entryReversalInfo(id));
 
 class RefundPage extends ConsumerWidget {
   const RefundPage({super.key, required this.expense});
@@ -621,6 +680,7 @@ class RefundPage extends ConsumerWidget {
         final id = expense['id'] as int;
         ref.invalidate(_refunds(id));
         ref.invalidate(_shares(id));
+        ref.invalidate(_entryMeta(id));
         ref.invalidate(snapshotProvider);
       }
       await refreshQuickNotification();
@@ -824,10 +884,13 @@ class RefundPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppL10n.of(context);
     final id = expense['id'] as int;
     final shares = ref.watch(_shares(id));
+    final meta = ref.watch(_entryMeta(id)).valueOrNull;
+    final isReversed = meta?.reversedAt != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Expense details')),
+      appBar: AppBar(title: Text(s.t('Expense details', 'වියදම් විස්තර'))),
       body: ref
           .watch(_refunds(id))
           .when(
@@ -835,7 +898,7 @@ class RefundPage extends ConsumerWidget {
             error: (_, _) => Center(
               child: TextButton(
                 onPressed: () => ref.invalidate(_refunds(id)),
-                child: const Text('Could not load. Retry'),
+                child: Text(s.t('Could not load. Retry', 'පූරණය කළ නොහැක. නැවත උත්සාහ කරන්න')),
               ),
             ),
             data: (items) {
@@ -852,16 +915,63 @@ class RefundPage extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   ListTile(
-                    title: Text(expense['category'] as String),
+                    title: Text(s.category(expense['category'] as String)),
                     subtitle: Text(
-                      '${lkr(expense['amount'] as int)} original · ${lkr(remaining)} refundable',
+                      '${lkr(expense['amount'] as int)} original · ${lkr(remaining)} refundable${isReversed ? ' · ${s.reversed}' : ''}',
                     ),
                   ),
+                  if (!isReversed && meta?.isBillPayment == true)
+                    OutlinedButton(
+                      onPressed: () async {
+                        if (!await _confirmReversal(context) ||
+                            !context.mounted) {
+                          return;
+                        }
+                        await _change(
+                          context,
+                          ref,
+                          (ledger) => ledger.reverseBillPayment(id),
+                        );
+                      },
+                      child: Text(s.reversePayment),
+                    ),
+                  if (!isReversed && meta?.isSplitExpense == true) ...[
+                    OutlinedButton(
+                      onPressed: () async {
+                        if (!await _confirmReversal(context) ||
+                            !context.mounted) {
+                          return;
+                        }
+                        await _change(
+                          context,
+                          ref,
+                          (ledger) => ledger.reverseSplitEntry(id),
+                        );
+                      },
+                      child: Text(s.reverseSplitLine),
+                    ),
+                    if (meta?.splitGroupId != null)
+                      OutlinedButton(
+                        onPressed: () async {
+                          if (!await _confirmReversal(context) ||
+                              !context.mounted) {
+                            return;
+                          }
+                          await _change(
+                            context,
+                            ref,
+                            (ledger) =>
+                                ledger.reverseSplitGroup(meta!.splitGroupId!),
+                          );
+                        },
+                        child: Text(s.reverseEntireSplit),
+                      ),
+                  ],
                   FilledButton(
-                    onPressed: remaining <= 0 || !shares.hasValue
+                    onPressed: isReversed || remaining <= 0 || !shares.hasValue
                         ? null
                         : () => _refund(context, ref, id, remaining),
-                    child: const Text('Record refund'),
+                    child: Text(s.t('Record refund', 'ආපසු ගෙවීම සටහන් කරන්න')),
                   ),
                   if (Platform.isAndroid)
                     OutlinedButton.icon(

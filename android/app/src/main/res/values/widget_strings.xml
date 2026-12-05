@@ -3,4 +3,8 @@
     <string name="moneytrack_widget_income">Income</string>
     <string name="moneytrack_widget_expense">Expense</string>
     <string name="moneytrack_widget_food">Food</string>
+    <string name="moneytrack_widget_planner">Plan</string>
+    <string name="moneytrack_budget_alert">Budget alert</string>
+    <string name="moneytrack_budget_near">A budget has reached 80% of its limit.</string>
+    <string name="moneytrack_budget_reached">A spending limit has been reached.</string>
 </resources>

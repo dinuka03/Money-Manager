@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../finance/finance_page.dart';
+import '../l10n/app_l10n.dart';
 
 import 'ledger.dart';
 import 'money.dart';
@@ -95,13 +96,16 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppL10n.of(context);
     final dateFormat = MaterialLocalizations.of(context);
     final names = {for (final row in widget.wallets) row['id']: row['name']};
     final dates = range;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.mealsOnly ? 'Meal expense history' : 'Transaction history',
+          widget.mealsOnly
+              ? s.t('Meal expense history', 'ආහාර වියදම් ඉතිහාසය')
+              : s.t('Transaction history', 'ගනුදෙනු ඉතිහාසය'),
         ),
       ),
       body: Column(
@@ -112,10 +116,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               controller: search,
               maxLength: 120,
               decoration: InputDecoration(
-                labelText: 'Search category or note',
+                labelText: s.t('Search category or note', 'ප්‍රවර්ගය හෝ සටහන සොයන්න'),
                 counterText: '',
                 suffixIcon: IconButton(
-                  tooltip: 'Search',
+                  tooltip: s.search,
                   onPressed: loading ? null : () => load(reset: true),
                   icon: const Icon(Icons.search),
                 ),
@@ -133,9 +137,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   DropdownButton<EntryKind>(
                     value: kind,
                     items: [
-                      const DropdownMenuItem(child: Text('All types')),
+                      DropdownMenuItem(child: Text(s.t('All types', 'සියලු වර්ග'))),
                       for (final value in EntryKind.values)
-                        DropdownMenuItem(value: value, child: Text(value.name)),
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(s.entryKindLabel(value.name)),
+                        ),
                     ],
                     onChanged: loading
                         ? null
@@ -148,7 +155,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 DropdownButton<int>(
                   value: wallet,
                   items: [
-                    const DropdownMenuItem(child: Text('All wallets')),
+                    DropdownMenuItem(child: Text(s.t('All wallets', 'සියලු පසුම්බි'))),
                     for (final row in widget.wallets)
                       DropdownMenuItem(
                         value: row['id'] as int,
@@ -167,14 +174,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   onPressed: loading ? null : pickRange,
                   child: Text(
                     dates == null
-                        ? 'All dates'
+                        ? s.t('All dates', 'සියලු දින')
                         : '${dateFormat.formatShortDate(dates.start)} – '
                               '${dateFormat.formatShortDate(dates.end)}',
                   ),
                 ),
                 if (dates != null)
                   IconButton(
-                    tooltip: 'Clear date range',
+                    tooltip: s.t('Clear date range', 'දින පරාසය මකන්න'),
                     onPressed: loading
                         ? null
                         : () {
@@ -199,12 +206,18 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     return OutlinedButton(
                       onPressed: () => load(),
                       child: Text(
-                        failed ? 'Retry loading history' : 'Load more',
+                        failed
+                            ? s.t('Retry loading history', 'ඉතිහාසය නැවත පූරණය කරන්න')
+                            : s.t('Load more', 'තවත් පූරණය කරන්න'),
                       ),
                     );
                   }
                   return rows.isEmpty
-                      ? const Center(child: Text('No matching transactions'))
+                      ? Center(
+                          child: Text(
+                            s.t('No matching transactions', 'ගැලපෙන ගනුදෙනු නොමැත'),
+                          ),
+                        )
                       : const SizedBox.shrink();
                 }
                 final row = rows[index];
@@ -219,18 +232,22 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   if (source != null)
                     target == null ? source.toString() : '$source → $target',
                   if (note.isNotEmpty) note,
+                  if (row['reversed_at'] != null) s.reversed,
                 ].join(' · ');
                 return Card(
                   child: ListTile(
-                    title: Text(row['category'] as String),
+                    title: Text(s.category(row['category'] as String)),
                     subtitle: Text(detail),
                     trailing: Text(lkr(row['amount'] as int)),
                     onTap: row['kind'] == 'expense'
-                        ? () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => RefundPage(expense: row),
-                            ),
-                          )
+                        ? () async {
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => RefundPage(expense: row),
+                              ),
+                            );
+                            if (mounted) load(reset: true);
+                          }
                         : null,
                   ),
                 );

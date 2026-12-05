@@ -114,6 +114,28 @@ jobs:
           name: MoneyTrack-unsigned-optimized-candidates
           path: release-candidates/
           if-no-files-found: error
+      - name: Sign optimized test APKs with the runner debug key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && !contains(github.event.head_commit.message, '[prepare]')
+        shell: bash
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0"
+          mkdir -p optimized-tests
+          export MONEYTRACK_DEBUG_KEY_PASSWORD=android
+          for abi in arm64-v8a armeabi-v7a; do
+            apk="optimized-tests/MoneyTrack-test-$abi.apk"
+            "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+              --ks-pass env:MONEYTRACK_DEBUG_KEY_PASSWORD --out "$apk" "release-candidates/$abi.apk"
+            "$sdk/apksigner" verify --print-certs "$apk"
+            "$sdk/zipalign" -c -P 16 4 "$apk"
+            "$sdk/aapt" dump badging "$apk" | awk '/^package:|^native-code:/'
+          done
+          wc -c optimized-tests/*.apk | tee optimized-tests/sizes.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && !contains(github.event.head_commit.message, '[prepare]')
+        with:
+          name: MoneyTrack-optimized-installable-tests
+          path: optimized-tests/
+          if-no-files-found: error
       - name: Analyze ARM64 Dart and APK size
         if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[prepare]')
         env:

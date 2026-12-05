@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../budgets/budget.dart';
+import '../reminders/reminder_bridge.dart';
 import 'money.dart';
 
 part 'financial_ledger.dart';
@@ -70,9 +73,38 @@ final ledgerProvider = Provider((ref) {
 
 final snapshotProvider = FutureProvider((ref) async {
   final ledger = ref.watch(ledgerProvider);
-  await ledger.postRecurring(DateTime.now());
+  final now = DateTime.now();
+  await ledger.postRecurring(now);
+  await syncBudgetAlerts(ledger, now);
   return ledger.snapshot();
 });
+
+Future<void> syncBudgetAlerts(Ledger ledger, DateTime now) async {
+  if (!Platform.isAndroid) return;
+  try {
+    if (await reminderChannel.invokeMethod<bool>('budgetAlertsEnabled') != true) return;
+    final alerts = <String, Object>{};
+    for (final usage in await ledger.budgets(now)) {
+      if (!usage.nearLimit) continue;
+      final key = usage.period.name;
+      final level = usage.reached ? 2 : 1;
+      if ((alerts[key] as int? ?? 0) < level) alerts[key] = level;
+    }
+    if (alerts.isEmpty) return;
+    await reminderChannel.invokeMethod<void>('budgetAlerts', {
+      for (final period in BudgetPeriod.values)
+        if (alerts.containsKey(period.name))
+          period.name: {
+            'level': alerts[period.name],
+            'start': financialDay(budgetWindow(period, now).start),
+          },
+    });
+  } on PlatformException {
+    // Notification failures must not block the ledger.
+  } on MissingPluginException {
+    // Notification support is optional on non-release hosts.
+  }
+}
 
 enum RepeatInterval { weekly, monthly }
 
@@ -101,7 +133,7 @@ class Ledger {
     return _factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 7,
+        version: 8,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, to) async {
           if (from < 2) await _createBudgets(db);
@@ -110,6 +142,7 @@ class Ledger {
           if (from < 5) await _createFinance(db);
           if (from < 6) await _createBackupTables(db);
           if (from < 7) await _createFinancialExtensions(db);
+          if (from < 8) await _createV8Extensions(db);
         },
         onCreate: (db, version) async {
           await db.execute(
@@ -135,6 +168,7 @@ class Ledger {
           await _createFinance(db);
           await _createBackupTables(db);
           await _createFinancialExtensions(db);
+          await _createV8Extensions(db);
         },
       ),
     );
@@ -369,22 +403,82 @@ class Ledger {
     );
   }
 
-  Future<void> createSavingsGoal(String title, int target) async {
+  Future<void> createSavingsGoal(
+    String title,
+    int target, {
+    String? targetDate,
+    int? wallet,
+  }) async {
     final name = title.trim();
     if (name.isEmpty || name.length > 60 || target <= 0 || target > maxMinor) {
       throw ArgumentError('Invalid savings goal');
     }
-    await (await _database).insert('savings_goals', {
-      'title': name,
-      'target': target,
+    if (targetDate != null && DateTime.tryParse(targetDate) == null) {
+      throw ArgumentError('Invalid target date');
+    }
+    await (await _database).transaction((tx) async {
+      final id = await tx.insert('savings_goals', {
+        'title': name,
+        'target': target,
+      });
+      if (targetDate != null || wallet != null) {
+        await tx.insert('savings_goal_meta', {
+          'goal': id,
+          'target_date': targetDate,
+          'wallet': wallet,
+        });
+      }
+    });
+  }
+
+  Future<void> updateSavingsGoalMeta(
+    int goal, {
+    String? targetDate,
+    int? wallet,
+  }) async {
+    if (targetDate != null && DateTime.tryParse(targetDate) == null) {
+      throw ArgumentError('Invalid target date');
+    }
+    await (await _database).transaction((tx) async {
+      if (targetDate == null && wallet == null) {
+        await tx.delete(
+          'savings_goal_meta',
+          where: 'goal = ?',
+          whereArgs: [goal],
+        );
+      } else {
+        await tx.insert('savings_goal_meta', {
+          'goal': goal,
+          'target_date': targetDate,
+          'wallet': wallet,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
     });
   }
 
   Future<List<LedgerRow>> savingsGoals() async => (await _database).rawQuery('''
-    SELECT g.id, g.title, g.target, COALESCE(SUM(m.amount), 0) AS saved
-    FROM savings_goals g LEFT JOIN savings_movements m ON m.goal = g.id
+    SELECT g.id, g.title, g.target, COALESCE(SUM(m.amount), 0) AS saved,
+      meta.target_date, meta.wallet, w.name AS wallet_name
+    FROM savings_goals g
+    LEFT JOIN savings_movements m ON m.goal = g.id
+    LEFT JOIN savings_goal_meta meta ON meta.goal = g.id
+    LEFT JOIN wallets w ON w.id = meta.wallet
     GROUP BY g.id ORDER BY g.id DESC
   ''');
+
+  Future<Map<int, int>> reservedSavingsByWallet() async {
+    final rows = await (await _database).rawQuery('''
+      SELECT meta.wallet, COALESCE(SUM(m.amount), 0) AS reserved
+      FROM savings_goal_meta meta
+      JOIN savings_movements m ON m.goal = meta.goal
+      WHERE meta.wallet IS NOT NULL
+      GROUP BY meta.wallet
+    ''');
+    return {
+      for (final row in rows)
+        row['wallet'] as int: (row['reserved'] as int).clamp(0, maxMinor),
+    };
+  }
 
   Future<List<LedgerRow>> savingsHistory(int goal) async =>
       (await _database).query(
@@ -507,6 +601,72 @@ class Ledger {
     });
   }
 
+  Future<
+    ({int currentSpent, int previousSpent, int noSpendDays, int elapsedDays})
+  >
+  monthlyBudgetSummary(DateTime now) async {
+    final monthStart = DateTime(now.year, now.month);
+    final prevStart = DateTime(now.year, now.month - 1);
+    final todayEnd = DateTime(now.year, now.month, now.day + 1);
+    return (await _database).transaction((tx) async {
+      final currRows = await tx.rawQuery(
+        '''SELECT COALESCE(SUM(amount), 0) AS total FROM money_activity
+        WHERE kind = 'expense' AND occurred >= ? AND occurred < ?''',
+        [monthStart.millisecondsSinceEpoch, todayEnd.millisecondsSinceEpoch],
+      );
+      final prevRows = await tx.rawQuery(
+        '''SELECT COALESCE(SUM(amount), 0) AS total FROM money_activity
+        WHERE kind = 'expense' AND occurred >= ? AND occurred < ?''',
+        [prevStart.millisecondsSinceEpoch, monthStart.millisecondsSinceEpoch],
+      );
+      final spendDaysRows = await tx.rawQuery(
+        '''SELECT date(occurred / 1000.0, 'unixepoch', 'localtime') AS day,
+          SUM(amount) AS total
+        FROM money_activity
+        WHERE kind = 'expense' AND amount > 0 AND occurred >= ? AND occurred < ?
+        GROUP BY day HAVING total > 0''',
+        [monthStart.millisecondsSinceEpoch, todayEnd.millisecondsSinceEpoch],
+      );
+      final elapsed = now.day;
+      final noSpend = (elapsed - spendDaysRows.length).clamp(0, elapsed);
+      return (
+        currentSpent: currRows.single['total'] as int,
+        previousSpent: prevRows.single['total'] as int,
+        noSpendDays: noSpend,
+        elapsedDays: elapsed,
+      );
+    });
+  }
+
+  Future<bool> hasDuplicateEntry({
+    required EntryKind kind,
+    required int wallet,
+    required int amount,
+    required String category,
+    required DateTime date,
+    int? target,
+  }) async {
+    final dayStart = DateTime(date.year, date.month, date.day);
+    final dayEnd = DateTime(date.year, date.month, date.day + 1);
+    final rows = await (await _database).rawQuery(
+      '''SELECT 1 FROM entries e
+      WHERE e.kind = ? AND e.wallet = ? AND e.amount = ? AND e.category = ? AND e.target IS ?
+        AND e.occurred >= ? AND e.occurred < ?
+        AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = e.id)
+      LIMIT 1''',
+      [
+        kind.name,
+        wallet,
+        amount,
+        category,
+        target,
+        dayStart.millisecondsSinceEpoch,
+        dayEnd.millisecondsSinceEpoch,
+      ],
+    );
+    return rows.isNotEmpty;
+  }
+
   Future<void> dispose() async {
     if (_opened) await (await _database).close();
   }
@@ -570,8 +730,10 @@ class Ledger {
     } else {
       await db.transaction((tx) async {
         final links = await tx.rawQuery(
-          'SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ? UNION ALL SELECT 1 FROM shared_expense_shares WHERE original = ? LIMIT 1',
-          [id, id, id],
+          '''SELECT 1 FROM refunds WHERE original = ? UNION ALL SELECT 1 FROM bill_payments WHERE entry = ?
+          UNION ALL SELECT 1 FROM shared_expense_shares WHERE original = ? UNION ALL SELECT 1 FROM split_group_entries WHERE entry = ?
+          UNION ALL SELECT 1 FROM entry_reversals WHERE entry = ? LIMIT 1''',
+          [id, id, id, id, id],
         );
         if (links.isNotEmpty) {
           throw StateError('This transaction has linked records');
@@ -584,6 +746,11 @@ class Ledger {
   Future<Uint8List?> delete(LedgerRow row) async =>
       (await _database).transaction((tx) async {
         final id = row['id'];
+        final linked = await tx.rawQuery(
+          'SELECT 1 FROM split_group_entries WHERE entry = ? UNION ALL SELECT 1 FROM entry_reversals WHERE entry = ? LIMIT 1',
+          [id, id],
+        );
+        if (linked.isNotEmpty) throw StateError('Use the linked reversal flow');
         final images = await tx.query(
           'receipts',
           columns: ['image'],
@@ -637,12 +804,13 @@ class Ledger {
       if (until != null) until.millisecondsSinceEpoch,
       if (query.isNotEmpty) ...[query, query],
     ];
-    return (await _database).query(
-      'entries',
-      where: clauses.isEmpty ? null : clauses.join(' AND '),
-      whereArgs: arguments,
-      orderBy: 'occurred DESC, id DESC',
-      limit: entryPageSize + 1,
+    return (await _database).rawQuery(
+      '''SELECT entries.*, x.reversed_at FROM entries
+      LEFT JOIN entry_reversals x ON x.entry = entries.id
+      ${clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}'}
+      ORDER BY entries.occurred DESC, entries.id DESC
+      LIMIT ${entryPageSize + 1}''',
+      arguments,
     );
   }
 
@@ -694,7 +862,9 @@ class Ledger {
       final wallets = await tx.rawQuery('''SELECT w.*, w.opening +
         COALESCE((SELECT SUM(wallet_delta)
           FROM money_activity WHERE wallet = w.id), 0) +
-        COALESCE((SELECT SUM(amount) FROM entries WHERE target = w.id), 0) AS balance
+        COALESCE((SELECT SUM(amount) FROM entries WHERE target = w.id AND NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = entries.id)), 0) AS balance,
+        COALESCE((SELECT SUM(m.amount) FROM savings_goal_meta meta
+          JOIN savings_movements m ON m.goal = meta.goal WHERE meta.wallet = w.id), 0) AS reserved
         FROM wallets w ORDER BY w.name''');
       final now = DateTime.now();
       final start = DateTime(now.year, now.month);
@@ -725,6 +895,7 @@ class Ledger {
       }
       final entries = await tx.query(
         'entries',
+        where: 'NOT EXISTS (SELECT 1 FROM entry_reversals x WHERE x.entry = entries.id)',
         orderBy: 'occurred DESC, id DESC',
         limit: 20,
       );
