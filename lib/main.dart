@@ -1443,7 +1443,13 @@ class _EntryFormState extends State<EntryForm> {
     }.take(4);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.row == null ? s.newTransaction : s.editTransaction),
+        toolbarHeight: MediaQuery.textScalerOf(context).scale(20) > 26
+            ? 80
+            : kToolbarHeight,
+        title: Text(
+          widget.row == null ? s.newTransaction : s.editTransaction,
+          maxLines: 2,
+        ),
       ),
       body: SafeArea(
         child: Form(

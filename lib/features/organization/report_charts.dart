@@ -56,7 +56,7 @@ class ActivityBars extends StatefulWidget {
 }
 
 class _ActivityBarsState extends State<ActivityBars> {
-  int selected = 0;
+  late int selected = widget.buckets.length - 1;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +75,8 @@ class _ActivityBarsState extends State<ActivityBars> {
     final blue = Color(dark ? 0xff60a5fa : 0xff2563eb);
     final height = negative ? 126.0 : 104.0;
     final baseline = negative ? height / 2 : height - 2;
+    final barWidth = buckets.length > 5 ? 7.0 : 11.0;
+    final radius = BorderRadius.circular(5);
     double barHeight(int amount) => amount == 0
         ? 0
         : math.max(
@@ -120,30 +122,33 @@ class _ActivityBarsState extends State<ActivityBars> {
                                 '${format.formatShortDate(point.start)}. Income ${lkr(point.income)}. Expenses ${lkr(point.expense)}.',
                             child: InkWell(
                               onTap: () => setState(() => selected = index),
-                              child: Stack(
-                                children: [
-                                  for (final (series, amount, color) in [
-                                    (0, point.income, green),
-                                    (1, point.expense, blue),
-                                  ])
-                                    Positioned(
-                                      top: amount < 0
-                                          ? baseline
-                                          : baseline - barHeight(amount),
-                                      left: series == 0 ? 2 : null,
-                                      right: series == 1 ? 2 : null,
-                                      width: buckets.length > 5 ? 7 : 12,
-                                      child: Container(
-                                        height: barHeight(amount),
-                                        decoration: BoxDecoration(
-                                          color: color,
-                                          borderRadius: BorderRadius.circular(
-                                            5,
+                              child: Align(
+                                child: SizedBox(
+                                  width: barWidth * 2 + 3,
+                                  height: height,
+                                  child: Stack(
+                                    children: [
+                                      for (final (series, amount, color) in [
+                                        (0, point.income, green),
+                                        (1, point.expense, blue),
+                                      ])
+                                        Positioned(
+                                          top: amount < 0
+                                              ? baseline
+                                              : baseline - barHeight(amount),
+                                          left: (barWidth + 3) * series,
+                                          width: barWidth,
+                                          child: Container(
+                                            height: barHeight(amount),
+                                            decoration: BoxDecoration(
+                                              color: color,
+                                              borderRadius: radius,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),

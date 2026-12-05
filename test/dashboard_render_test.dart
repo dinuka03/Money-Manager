@@ -176,6 +176,21 @@ void main() {
           await tab('Reports');
           expect(find.text('Income and expenses'), findsOneWidget);
           await capture('reports');
+          final scrollable = find
+              .descendant(
+                of: find.byKey(const PageStorageKey('moneytrack-reports')),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          await tester.scrollUntilVisible(
+            find.text('Spending by category'),
+            90,
+            scrollable: scrollable,
+          );
+          await tester.pumpAndSettle();
+          await capture('reports-categories');
+          tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+          await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Spending calendar'));
           await tester.tap(find.text('Spending calendar'));
           await tester.pumpAndSettle();

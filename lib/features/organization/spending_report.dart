@@ -232,7 +232,9 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
               ? ref.watch(planningDatesProvider).valueOrNull
               : null;
           return ListView(
-            key: const PageStorageKey('moneytrack-reports'),
+            key: PageStorageKey(
+              calendar ? 'moneytrack-calendar' : 'moneytrack-reports',
+            ),
             padding: const EdgeInsets.all(12),
             children: [
               Wrap(
@@ -248,6 +250,7 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                     ].indexed)
                       ChoiceChip(
                         label: Text(label),
+                        showCheckmark: false,
                         selected:
                             DateUtils.isSameDay(
                               range.start,
@@ -351,7 +354,9 @@ class _SpendingReportState extends ConsumerState<SpendingReport> {
                 Card(
                   child: ListTile(
                     title: Text('Net ${lkr(data.income - data.expense)}'),
-                    subtitle: Text(_totals(data.income, data.expense)),
+                    subtitle: Text(
+                      'Income ${lkr(data.income)} · Expenses ${lkr(data.expense)}',
+                    ),
                   ),
                 ),
                 ActivityBars(
