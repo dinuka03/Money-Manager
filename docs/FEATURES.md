@@ -13,10 +13,10 @@
 
 ## Pending
 
-- Hardware verification of reminder delivery, scheduling, actions and home-screen shortcuts.
-- Editable planner tasks, broader suggestions and automatic duplicate detection beyond the advisory check for manual entries.
-- Translation review and remaining screen, report, export and notification strings, bundled Sinhala fonts, production signing and release.
-- On-device verification of APK update installation, backup and security controls.
+- Hardware verification of the 4 remaining phone checks (duplicate transaction protection, editable planner, transaction search, Sinhala notifications), reminder delivery after reboot, and home-screen shortcuts.
+- Broader suggestions and automatic duplicate detection beyond the advisory check for manual entries.
+- Translation review, bundled Sinhala fonts, permanent owner production signing, and release.
+- On-device verification of APK update installation, backup restore, and same-certificate upgrades.
 - Whole-group reversal for legacy splits without a persisted group ID. App-created split groups in Build 9 can be reversed together.
 - Additional widget capabilities beyond balances-free shortcuts still need a design and on-device verification.
 
@@ -80,3 +80,9 @@
 - Opt into private budget alerts at 80% and 100%, evaluated when the ledger refreshes. Delivery depends on Android notification permission.
 - Open the planner from a wide Android home-screen widget with no balances displayed.
 - Select System, English or Sinhala. Navigation, the dashboard, transaction entry and history, planner and common budget, savings and reminder controls have translated labels. Remaining strings and phone typography need review.
+
+## Build 10 implementation
+
+- Refreshed Wallets, grouped More menus, Reports with ledger-backed bar and donut charts, spending calendar, and Add Transaction with an integer-minor-unit calculator keypad and receipt attachment.
+- Smart meal notifications (Yes/No/Snooze, Android `RemoteInput` direct cost entry, zero-cost meals, and Undo) and Quick Access notification (`Quick Income`, `Quick Expense`, `Quick Transfer`, compact `QuickEntryActivity`) with full PIN/biometric lock enforcement and `notification_entries` idempotency.
+- Editable daily planner tasks, quick expense templates, expanded transaction search (category, note, wallet, amount, date), enhanced savings goal cards, configurable default meal wallet, optional backup reminder, and startup/restore Sinhala language sync in schema 9.

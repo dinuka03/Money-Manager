@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0+10 Android test build
+
+- Redesigned Wallets, grouped More menus, Reports (ledger-backed bar and donut charts, spending calendar, and activity drill-downs), and the Add Transaction screen with an integer-minor-unit calculator keypad and receipt attachment.
+- Added smart meal notifications (Yes/No/Snooze with Android `RemoteInput` direct cost entry, free-meal support, and safe Undo) and an improved Quick Access notification (`Quick Income`, `Quick Expense`, `Quick Transfer`) backed by a compact `QuickEntryActivity` and PIN/biometric lock enforcement.
+- Added editable daily planner tasks, quick expense templates, expanded transaction search (category, note, wallet, amount, and date), enhanced savings goal progress/pace cards, configurable default meal wallet, optional backup reminders, and startup/restore Sinhala language sync.
+- Upgraded the database to schema 9 (`planner_tasks`, `expense_templates`, `notification_entries`) with backward-compatible restore support for Builds 7–9 backups, and upgraded GitHub Actions to Node.js 24-compatible actions.
+
 ## 1.0.0+9 Android test build
 
 - Added audited bill-payment and split reversals, savings target dates and wallet reservations, a daily planner, monthly spending comparisons and optional budget alerts.
